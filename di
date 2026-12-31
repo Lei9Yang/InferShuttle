@@ -4,12 +4,16 @@ cd "$(dirname "$0")"
 umask 077
 if [[ -n "${DI_PYTHON:-}" ]]; then
     py="$DI_PYTHON"
+elif [[ -x .venv-platform/bin/python && "${1:-}" =~ ^(serve|admin|init-domain|catalog|capacity|resilience|release-gate|drill|tunnels|smoke|verify-pool|fleet-check)$ ]]; then
+    py=.venv-platform/bin/python
 elif [[ -x .venv-engine/bin/python && "${1:-}" =~ ^(cluster|kv-test|pd|operators|agent-serve|agent-cluster|agent-cluster-test)$ ]]; then
     py=.venv-engine/bin/python
 elif [[ -x .venv-gateway/bin/python ]]; then
     py=.venv-gateway/bin/python
 elif [[ -x .venv-engine/bin/python ]]; then
     py=.venv-engine/bin/python
+elif [[ -x .venv-platform/bin/python ]]; then
+    py=.venv-platform/bin/python
 else
     py=python3
 fi

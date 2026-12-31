@@ -1,0 +1,23 @@
+网关的集群内地址为 http://{{ .Release.Name }}.{{ .Release.Namespace }}.svc:14000
+
+检查发布和就绪状态
+
+  kubectl -n {{ .Release.Namespace }} rollout status deployment/{{ .Release.Name }}
+  kubectl -n {{ .Release.Namespace }} port-forward service/{{ .Release.Name }} 14000:14000
+
+另开一个终端运行 curl -fsS http://127.0.0.1:14000/readyz
+{{- if eq .Values.gateway.server.ready_policy "all" }}
+每个模型至少有一个可用池时，此 Pod 才会接流。用管理接口查看 ready_by_model。
+{{- else }}
+有任一模型可用时，此 Pod 就能接流。请逐个核对业务模型。
+{{- end }}
+{{- if .Values.httpRoute.enabled }}
+
+请检查 HTTPRoute 的 Accepted 和 ResolvedRefs 条件。
+  kubectl -n {{ .Release.Namespace }} describe httproute {{ .Release.Name }}
+公网入口仅转发 /v1/models 和 /v1/chat/completions。
+{{- end }}
+{{- if and (or .Values.autoscaling.enabled (gt (int .Values.replicaCount) 1)) (not .Values.gateway.server.shared_pools) }}
+
+当前池容量按网关进程独立计数。请按峰值副本数核算后端并发预算。
+{{- end }}

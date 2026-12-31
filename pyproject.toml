@@ -1,8 +1,8 @@
 [project]
 name = "distributed-infer"
-version = "0.2.0"
+version = "0.3.0"
 requires-python = ">=3.11"
-description = "Distributed LLM serving with token-aware routing, CUDA collectives and agent KV reuse"
+description = "Distributed LLM serving across independent inference pools with shared admission and maintenance checks"
 license = "MIT"
 dependencies = []
 

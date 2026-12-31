@@ -1,0 +1,36 @@
+# Frozen examples, not measurements of the currently checked out code.
+# Keep separate IDs from both deployments. Only the tested setting may differ.
+schema = 1
+
+[pd]
+directory = "../../docs/ops/summary"
+control_context = "pool-11-14 / Qwen3-0.6B BF16 / 2 hosts RTX PRO 5000 / Dynamo 1.8.0 vLLM 0.35.0 NIXL 1.5.2 UCX TCP"
+candidate_context = "pool-11-14 / Qwen3-0.6B BF16 / 2 hosts RTX PRO 5000 / Dynamo 1.8.0 vLLM 0.35.0 NIXL 1.5.2 UCX TCP"
+control = "stock"
+candidate = "fused"
+rounds = [11, 12, 13, 14]
+requests_per_round = 40
+cases = [
+  { input_tokens = 1024, max_output = 256, rate = 5.507365 },
+  { input_tokens = 4096, max_output = 128, rate = 15.53733 },
+]
+
+[pd.sha256]
+"pool-service-rounds.csv" = "b6ef9487ca69c9fc81a34f8a7ac9de2d104a2594a18b8cda6dafc2667ed21747"
+"pool-paired-rounds.csv" = "010db2ca5504352d93a65efc347be741e14fa83c622bb60074fe94cd9a5a2713"
+
+[agent]
+directory = "../../docs/cluster-kv/natural"
+control_context = "headroom / Qwen3-8B BF16 / 1 host DP2 RTX PRO 5000 / Dynamo 1.8.0 vLLM 0.35.0 KVCR 0.2.1 NIXL 1.5.2"
+candidate_context = "headroom / Qwen3-8B BF16 / 1 host DP2 RTX PRO 5000 / Dynamo 1.8.0 vLLM 0.35.0 KVCR 0.2.1 NIXL 1.5.2"
+profile = "headroom"
+gateway = false
+extra_probe = false
+gpu_tokens_per_rank = 139776
+pairs = 12
+cases = ["quiet", "waves56"]
+
+[agent.sha256]
+"overview.csv" = "605bea47a8eb18a6447e189ee1b9445d729a83ac4dbd85773611110dcbe9c870"
+"headroom/summary.csv" = "1e2779a836a5fb8a1bb11d1ac58178a0762e0196fab08fe318389c64d70dc252"
+"headroom/totals.json" = "844b9e2988b548cf861946f84a531e1a5a284314b244eea4d24489efc2f52759"

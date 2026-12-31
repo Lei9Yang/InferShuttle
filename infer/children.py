@@ -28,6 +28,7 @@ def _stop_requested(signum, _frame):
 class Services:
     def __init__(self, label, *, grace_period=0):
         self.procs = []
+        self.tunnels = None
         self.grace_period = grace_period
         self.run = ROOT / ".run" / f"{label}-{time.strftime('%Y%m%d-%H%M%S')}-{os.getpid()}"
         self.run.mkdir(mode=0o700, parents=True)
@@ -52,6 +53,8 @@ class Services:
         print(f"  {label}: pid={proc.pid}  {log.relative_to(ROOT)}", flush=True)
 
     def check(self):
+        if self.tunnels is not None:
+            self.tunnels.check()
         for p, log in self.procs:
             if p.poll() is not None:
                 raise RuntimeError(f"{log.stem} exited with {p.returncode}. See {log}")
@@ -65,6 +68,8 @@ class Services:
         for sig in self.signals:
             signal.signal(sig, signal.SIG_IGN)
         try:
+            if self.tunnels is not None:
+                self.tunnels.close()
             # Signal only process groups created by this invocation.
             # Darwin may return EPERM for a no-longer-existing process group.
             # The gateway and ssh have no detached ranks. Linux may have engine children.

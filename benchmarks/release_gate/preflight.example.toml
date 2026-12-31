@@ -1,0 +1,40 @@
+# Copy next to baseline/samples.jsonl, candidate/samples.jsonl and resilience.json.
+# Use versioned IDs from the two deployments, not secrets, hostnames or URLs.
+schema = 1
+baseline = "chat-build-17"
+candidate = "chat-build-18"
+model = "chat"
+hardware = "two-gpu"
+pools = ["a", "b"]
+changes = ["gateway"] # add "pd" and/or "agent" for those service changes
+rates = [2, 2] # exactly as passed to capacity run, seeds 1 and 2
+withdrawal_rate = 1 # resilience run, seed 1
+
+# The following optional tables document defaults.
+[workload]
+profile = "mixed"
+prefix_mode = "unique" # "replay" requires all runs to replay prefixes
+requests = 40
+seed = 1
+short_input = 16
+long_input = 512
+max_tokens = 64
+max_inflight = 32
+timeout_s = 30
+
+[policy]
+ttft_ms = 500
+tpot_ms = 15
+min_attainment = 0.95
+min_requests = 30
+min_per_workload = 5
+max_lag_ms = 50
+
+[limits]
+min_repeats = 2
+max_regression = 0.05
+min_goodput_fraction = 0.90
+max_rejection_rate = 0.01
+max_interruption_rate = 0
+max_prompt_token_delta = 2 # unique prefixes only, also capped at 10% per request
+max_output_token_delta = 0 # actual generated length, not the maximum token budget

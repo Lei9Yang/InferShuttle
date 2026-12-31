@@ -1,0 +1,9 @@
+service_preference,proxy_connect_fallback,trial,node_not_ready_s,endpoint_withdrawn_s,direct_worker_failed_s,held_client_timeout_s,held_inflight_zero_s,held_attempts,service_planned,service_ok,service_connect_timeouts,service_last_failure_s,proxy_planned,proxy_ok,proxy_http_503,proxy_last_failure_s,proxy_slowest_ok_ms,control_planned,control_ok,rejoin_unchanged_drain,service_tail
+default,off,1,50.15,50.23,1.26,25.0,4.0,1,160,105,55,80.502,160,158,2,2.152,,40,40,unverified,fail
+default,off,2,46.89,46.96,1.258,24.999,4.5,1,160,118,42,47.504,160,158,2,2.153,,40,40,pass,pass
+default,off,3,44.91,44.99,1.255,25.007,4.0,1,160,115,45,43.003,160,158,2,2.154,,40,40,pass,pass
+PreferSameNode,off,1,45.99,46.05,1.253,25.008,4.0,1,160,160,0,,160,158,2,2.156,,40,40,pass,pass
+default,on,1,46.82,46.89,1.254,24.995,4.0,1,160,120,40,46.502,160,160,0,,,40,40,pass,pass
+default,on,2,50.42,50.5,1.255,25.003,4.5,1,160,114,46,49.002,160,160,0,,453,40,40,pass,pass
+default,on,3,45.14,44.57,1.255,25.004,4.0,1,160,114,46,45.503,160,160,0,,408,40,40,pass,pass
+PreferSameNode,on,1,47.52,47.57,1.264,24.708,4.0,1,160,160,0,,160,160,0,,418,40,40,pass,pass

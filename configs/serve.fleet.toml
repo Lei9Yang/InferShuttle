@@ -1,0 +1,66 @@
+# Two independent gateways sharing pools a and b. See docs/platform/pair.md.
+# Use a dedicated test coordinator. Initialize once, then join from both
+# processes. On the same machine change only port to 14001 in the second copy.
+[server]
+host = "127.0.0.1"
+port = 14000
+admin_key_env = "INFER_ADMIN_KEY"
+redis_url_env = "INFER_REDIS_URL"
+redis_namespace = "pair-lab-v1"
+redis_registration = "join"
+shared_pools = true
+redis_lease_s = 30
+redis_timeout_s = 1
+strategy = "load-aware"
+max_queue = 64
+queue_timeout_s = 3
+first_token_timeout_s = 30
+request_timeout_s = 120
+shutdown_timeout_s = 30
+probe_interval_s = 1
+probe_timeout_s = 1
+stale_s = 3
+failure_threshold = 2
+recovery_threshold = 2
+cooldown_s = 5
+ttft_slo_ms = 500
+tpot_slo_ms = 15
+
+[[models]]
+id = "qwen3-0.6b"
+max_model_len = 2048
+max_output_tokens = 512
+default_output_tokens = 128
+max_num_seqs = 8
+# For token-aware, set the strategy and matching local ChatML tokenizer
+# on both gateways before creating the domain.
+# tokenizer_file = "/absolute/path/to/Qwen3-0.6B/tokenizer.json"
+
+[[tenants]]
+id = "default"
+key_env = "INFER_API_KEY"
+models = ["qwen3-0.6b"]
+# Shared across the two gateways. No separate per-minute cap in this lab.
+max_concurrency = 24
+
+[[pools]]
+id = "a"
+version = "a-v1"
+model = "qwen3-0.6b"
+upstream_model = "Qwen/Qwen3-0.6B"
+base_url = "http://127.0.0.1:18001/v1"
+metrics_url = "http://127.0.0.1:18201/metrics"
+namespace = "di-a"
+slots = 16
+weight = 2
+
+[[pools]]
+id = "b"
+version = "b-v1"
+model = "qwen3-0.6b"
+upstream_model = "Qwen/Qwen3-0.6B"
+base_url = "http://127.0.0.1:18002/v1"
+metrics_url = "http://127.0.0.1:18202/metrics"
+namespace = "di-b"
+slots = 8
+weight = 1

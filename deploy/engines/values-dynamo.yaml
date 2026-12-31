@@ -1,0 +1,22 @@
+# Overlay for a private, separately installed NVIDIA Dynamo aggregated DGD.
+# Point only to the Frontend Service. See docs/platform/engines.md.
+gateway:
+  models:
+    - id: chat
+      contract: qwen3-0-6b-v1
+      max_model_len: 2048
+      max_output_tokens: 512
+      default_output_tokens: 128
+      max_num_seqs: 8
+  pools:
+    - id: dynamo-a
+      model: chat
+      upstream_model: Qwen/Qwen3-0.6B
+      adapter: openai
+      contract: qwen3-0-6b-v1
+      version: v1
+      context_limit: 2048
+      supports_tools: false
+      base_url: http://vllm-agg-frontend.gpu.svc:8000/v1
+      slots: 8
+      token_capacity: 16384

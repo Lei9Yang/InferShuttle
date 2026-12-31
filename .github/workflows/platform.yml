@@ -1,0 +1,247 @@
+name: Serving gateway
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gateway-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+  CUDA_VISIBLE_DEVICES: ""
+  HF_HUB_OFFLINE: "1"
+  LITELLM_LOCAL_MODEL_COST_MAP: "True"
+  DO_NOT_TRACK: "1"
+
+jobs:
+  offline:
+    name: CPU unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      # Legacy pressure replay tests also use the gateway's aiohttp dependency.
+      - run: python -m pip install -c requirements/platform.lock -r requirements/platform.txt aiohttp==3.14.5 markdown-it-py==4.4.0
+      - run: python -m pip check
+      - run: python -B -m benchmarks.results
+      - run: python -m unittest discover -v
+
+  loopback:
+    name: Simulated backends and real gateways
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements/platform.txt -r requirements/gateway.txt PyYAML==6.0.5 jsonschema==4.26.0
+      - run: python -m pip check
+      - name: Enable Prometheus configuration, alert and dashboard tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 3 --proto '=https' \
+            https://github.com/prometheus/prometheus/releases/download/v3.13.7/prometheus-3.13.7.linux-amd64.tar.gz -o prometheus.tgz
+          echo '69b8fa6c5edd912da5f5ad1d8a89520c325cd859a0838b30bf98621e593dac89  prometheus.tgz' | sha256sum --check --strict
+          tar -xzf prometheus.tgz prometheus-3.13.7.linux-amd64/promtool prometheus-3.13.7.linux-amd64/prometheus
+          echo "$RUNNER_TEMP/prometheus-3.13.7.linux-amd64" >> "$GITHUB_PATH"
+      - name: Build a private Valkey executable for per-test failover exercises
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 3 --proto '=https' \
+            https://github.com/valkey-io/valkey/archive/refs/tags/8.1.13.tar.gz -o valkey.tgz
+          echo 'a7209703940c745f2b687c41d6f0b902e07037da2ba32093e9c5f29fa1fb9ccc  valkey.tgz' | sha256sum --check --strict
+          tar -xzf valkey.tgz
+          make -C valkey-8.1.13 -j2 MALLOC=libc OPTIMIZATION=-O1 valkey-server
+          test -x "$RUNNER_TEMP/valkey-8.1.13/src/valkey-server"
+      - name: Discover all loopback suites with Redis and disposable Valkey processes
+        shell: bash
+        env:
+          DI_LIVE: "1"
+          INFERSHUTTLE_TEST_REDIS_URL: redis://127.0.0.1:16379/15
+        run: |
+          set -euo pipefail
+          export INFERSHUTTLE_TEST_REDIS_SERVER="$RUNNER_TEMP/valkey-8.1.13/src/valkey-server"
+          export INFERSHUTTLE_TEST_PROMETHEUS="$RUNNER_TEMP/prometheus-3.13.7.linux-amd64/prometheus"
+          cid=$(docker run -d --rm -p 127.0.0.1:16379:6379 \
+            redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe \
+            redis-server --save '' --appendonly no)
+          trap 'docker stop "$cid"' EXIT
+          for attempt in {1..20}; do
+            if docker exec "$cid" redis-cli ping | grep -q PONG; then break; fi
+            sleep 1
+          done
+          docker exec "$cid" redis-cli ping | grep -q PONG
+          python -m unittest discover -v
+
+  delivery:
+    name: Chart, image and isolated startup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install verified render and schema tools into the runner's temporary directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 3 --proto '=https' \
+            https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz -o helm.tgz
+          echo '6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656  helm.tgz' | sha256sum --check --strict
+          tar -xzf helm.tgz linux-amd64/helm
+          curl --fail --silent --show-error --location --retry 3 --proto '=https' \
+            https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz -o kubeconform.tgz
+          echo '9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883  kubeconform.tgz' | sha256sum --check --strict
+          tar -xzf kubeconform.tgz -C linux-amd64 kubeconform
+          echo "$RUNNER_TEMP/linux-amd64" >> "$GITHUB_PATH"
+      - name: Validate single-replica and autoscaled manifests and generated TOML
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install -c requirements/platform.lock -r requirements/platform.txt PyYAML==6.0.5
+          chart=deploy/helm/infershuttle
+          helm lint "$chart" --strict
+          for overlay in deploy/engines/values-*.yaml; do
+            helm lint "$chart" -f "$overlay" --strict
+          done
+          helm template infershuttle "$chart" --kube-version 1.32.0 > "$RUNNER_TEMP/single.yaml"
+          helm template infershuttle "$chart" --kube-version 1.32.0 \
+            --set autoscaling.enabled=true --set topologySpread.enabled=true --set networkPolicy.enabled=true \
+            --set 'networkPolicy.allowedNamespaces={api,monitoring}' \
+            --set tokenizerClaim=tokenizers > "$RUNNER_TEMP/autoscaled.yaml"
+          kubeconform -strict -summary -kubernetes-version 1.32.0 \
+            -schema-location 'https://raw.githubusercontent.com/yannh/kubernetes-json-schema/d1c4696e4196b30341bd6831f1eaead0585ce936/{{.NormalizedKubernetesVersion}}-standalone{{.StrictSuffix}}/{{.ResourceKind}}{{.KindSuffix}}.json' \
+            "$RUNNER_TEMP/single.yaml" "$RUNNER_TEMP/autoscaled.yaml" deploy/engines/vllm.yaml
+          python -m unittest -v tests.test_delivery tests.test_delivery_rotation tests.test_delivery_operators \
+            tests.test_delivery_spread tests.test_platform_engines
+      - name: Validate the optional public route against the upstream Gateway API CRD
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 3 --proto '=https' \
+            https://raw.githubusercontent.com/kubernetes-sigs/gateway-api/v1.7.1/config/crd/standard/gateway.networking.k8s.io_httproutes.yaml -o route.yaml
+          echo '2aea983654494e1e83a61c8550dfe73d8c02c8e30d4a263f31ba2005f2d9c50f  route.yaml' | sha256sum --check --strict
+          python - <<'PY'
+          import json, pathlib, yaml
+          versions = yaml.safe_load(pathlib.Path("route.yaml").read_text())["spec"]["versions"]
+          v1 = next(v for v in versions if v["name"] == "v1" and v["served"])
+          pathlib.Path("httproute.json").write_text(json.dumps(v1["schema"]["openAPIV3Schema"]))
+          PY
+          helm template infershuttle "$GITHUB_WORKSPACE/deploy/helm/infershuttle" \
+            --api-versions gateway.networking.k8s.io/v1/HTTPRoute \
+            --set 'httpRoute.enabled=true,httpRoute.hostname=chat.example.org' \
+            --set 'httpRoute.parentRef.name=edge,httpRoute.parentRef.namespace=gateway-system,httpRoute.parentRef.sectionName=https' \
+            --show-only templates/httproute.yaml \
+          | kubeconform -summary -strict -schema-location "$RUNNER_TEMP/httproute.json"
+      - name: Build without publishing
+        run: docker build --file deploy/container/Dockerfile --tag infershuttle:ci .
+      - name: Run the actual entrypoint on a read-only filesystem with no external network
+        run: python deploy/container/smoke.py --image infershuttle:ci
+      - name: Verify the optional frontend and test the no-replay boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --read-only --user 10001:10001 --cap-drop ALL \
+            --mount type=bind,src="$PWD/deploy/edge",dst=/edge,readonly \
+            haproxy:3.2-alpine@sha256:8599e41b8a250dbec0e12c70f3a824cd3e447354aacc0083c27cfbec8cd0bcf5 \
+            haproxy -c -f /edge/haproxy.cfg
+          (
+            cd "$RUNNER_TEMP"
+            curl --fail --silent --show-error --location --retry 3 --proto '=https' \
+              https://www.haproxy.org/download/3.2/src/haproxy-3.2.31.tar.gz -o proxy.tar.gz
+            echo '74779f18382b71097b422342cdf336bffc31a306a8934049706ba4090a17f83d  proxy.tar.gz' | sha256sum --check --strict
+            tar -xzf proxy.tar.gz
+            make -C haproxy-3.2.31 -j2 TARGET=linux-glibc OPT_CFLAGS=-O1 DEBUG_CFLAGS="" haproxy
+          )
+          DI_LIVE=1 INFERSHUTTLE_TEST_HAPROXY="$RUNNER_TEMP/haproxy-3.2.31/haproxy" \
+            python -m unittest -v tests.test_delivery_proxy
+
+  kind:
+    name: Cross-node rollout and shared pool drain
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      KIND_EXPERIMENTAL_PROVIDER: docker
+      KIND_NODE: kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed
+      REDIS_SOURCE: redis@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+      GATEWAY_IMAGE: localhost/infershuttle:ci
+      CACHE_IMAGE: localhost/lab-redis:7.4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Verify kind, kubectl and Helm for Linux amd64
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools=$(mktemp -d "$RUNNER_TEMP/kind-tools.XXXXXXXX")
+          cd "$tools"
+          curl -fsSL --retry 3 --proto '=https' \
+            https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64 -o kind
+          echo 'aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d  kind' | sha256sum --check --strict
+          curl -fsSL --retry 3 --proto '=https' \
+            https://dl.k8s.io/release/v1.36.4/bin/linux/amd64/kubectl -o kubectl
+          echo '8b8f088da2dab964f853b38464033b1be15ede2839eca751482357c45abdd05a  kubectl' | sha256sum --check --strict
+          curl -fsSL --retry 3 --proto '=https' \
+            https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz -o helm.tgz
+          echo '6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656  helm.tgz' | sha256sum --check --strict
+          tar -xzf helm.tgz --strip-components=1 linux-amd64/helm
+          chmod 0755 kind kubectl helm
+          echo "$tools" >> "$GITHUB_PATH"
+      - name: Prepare local images without registry credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build -f deploy/container/Dockerfile -t "$GATEWAY_IMAGE" .
+          docker pull "$REDIS_SOURCE"
+          docker tag "$(docker image inspect --format '{{.Id}}' "$REDIS_SOURCE")" "$CACHE_IMAGE"
+      - name: Run Helm acceptance in a fresh, disposable cluster
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          workspace=$(mktemp -d "$RUNNER_TEMP/kind-e2e.XXXXXXXX")
+          unset HELM_KUBEAPISERVER HELM_KUBETOKEN HELM_KUBECONTEXT
+          export KUBECONFIG="$workspace/config"
+          cluster="di-$(python -c 'import secrets; print(secrets.token_hex(8))')"
+          context="kind-$cluster"
+          existing=$(kind get clusters)
+          if grep -Fxq "$cluster" <<< "$existing"; then
+            echo "Refusing to reuse a cluster." >&2
+            exit 1
+          fi
+          trap 'kind delete cluster --name "$cluster" --kubeconfig "$KUBECONFIG"' EXIT
+          kind create cluster --config deploy/e2e/kind.yaml --name "$cluster" --image "$KIND_NODE" \
+            --kubeconfig "$KUBECONFIG" --wait 180s
+          test "$(kubectl config get-contexts -o name)" = "$context"
+          test "$(kubectl config current-context)" = "$context"
+          kind load docker-image "$GATEWAY_IMAGE" "$CACHE_IMAGE" --name "$cluster"
+          kubectl --context "$context" -n kube-system rollout status deployment/coredns --timeout=120s
+          python deploy/e2e/cluster.py --context "$context" --spread \
+            --image "$GATEWAY_IMAGE" --redis-image "$CACHE_IMAGE"

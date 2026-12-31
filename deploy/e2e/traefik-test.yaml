@@ -1,0 +1,38 @@
+# Disposable K3s lab only. Use the matching air-gap image and the shipped chart.
+image:
+  repository: rancher/mirrored-library-traefik
+  tag: "3.8.1"
+  pullPolicy: Never
+global:
+  checkNewVersion: false
+  sendAnonymousUsage: false
+api:
+  dashboard: false
+ingressClass:
+  enabled: false
+providers:
+  kubernetesCRD:
+    enabled: false
+  kubernetesIngress:
+    enabled: false
+  kubernetesGateway:
+    enabled: true
+gateway:
+  enabled: false
+gatewayClass:
+  enabled: true
+  name: di-edge-lab
+service:
+  spec:
+    type: ClusterIP
+ports:
+  web:
+    expose:
+      default: false
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 192Mi

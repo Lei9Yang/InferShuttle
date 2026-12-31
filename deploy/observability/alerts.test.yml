@@ -1,0 +1,287 @@
+rule_files:
+  - alerts.yml
+evaluation_interval: 30s
+tests:
+  - name: A missing scrape target must stay down before paging
+    interval: 30s
+    input_series:
+      - series: 'up{job="infershuttle",instance="edge"}'
+        values: '0x8'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: InferShuttleScrapeFailed
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: InferShuttleScrapeFailed
+        exp_alerts:
+          - exp_labels: {job: infershuttle, instance: edge, severity: critical}
+            exp_annotations:
+              summary: Gateway metrics unavailable
+              description: Check target discovery, the read-only scrape credential and the gateway process.
+
+  - name: Detect one unavailable model even if another model still serves traffic
+    interval: 30s
+    input_series:
+      - series: 'up{job="infershuttle",instance="edge"}'
+        values: '1x12'
+      - series: 'infershuttle_model_ready{job="infershuttle",instance="edge",model="small"}'
+        values: '1x12'
+      - series: 'infershuttle_model_ready{job="infershuttle",instance="edge",model="chat"}'
+        values: '1x4 0x5 1x2'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: InferShuttleNoReadyPool
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: InferShuttleNoReadyPool
+        exp_alerts:
+          - exp_labels: {job: infershuttle, instance: edge, model: chat, severity: critical}
+            exp_annotations:
+              summary: No ready pool for chat on edge
+              description: Inspect readiness probes, drain state and cooldowns in /admin/status.
+      - eval_time: 6m
+        alertname: InferShuttleNoReadyPool
+        exp_alerts: []
+
+  - name: Interrupted streams and latency breaches count even when HTTP succeeded
+    interval: 30s
+    input_series:
+      - series: 'up{job="infershuttle",instance="edge"}'
+        values: '1x20'
+      - series: 'infershuttle_requests_total{job="infershuttle",model="chat",outcome="ok"}'
+        values: '0+19x20'
+      - series: 'infershuttle_requests_total{job="infershuttle",model="chat",outcome="interrupted"}'
+        values: '0+1x20'
+      - series: 'infershuttle_slo_requests_total{job="infershuttle",model="chat",result="met"}'
+        values: '0+18x20'
+      - series: 'infershuttle_slo_requests_total{job="infershuttle",model="chat",result="missed"}'
+        values: '0+2x20'
+      - series: 'infershuttle_slo_requests_total{job="infershuttle",model="quiet",result="missed"}'
+        values: '0+1x20'
+      - series: 'infershuttle_slo_requests_total{job="infershuttle",model="batch",result="unknown"}'
+        values: '0+30x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: InferShuttleRequestFailures
+        exp_alerts:
+          - exp_labels: {job: infershuttle, model: chat, severity: critical}
+            exp_annotations:
+              summary: Errors, timeouts or interrupted streams exceed 2% for chat
+              description: Inspect recent request traces. Clients may have received HTTP 200 before a stream failed.
+      - eval_time: 10m
+        alertname: InferShuttleSLOBreaches
+        exp_alerts:
+          - exp_labels: {job: infershuttle, model: chat, severity: warning}
+            exp_annotations:
+              summary: Over 5% of requests for chat have a known SLO breach
+              description: Review unknown samples, active thresholds, rejections, TTFT and TPOT together.
+
+  - name: Admission quota denials alone must not trigger a queue alert
+    interval: 30s
+    input_series:
+      - series: 'up{job="infershuttle",instance="edge"}'
+        values: '1x20'
+      - series: 'infershuttle_admission_rejected_total{job="infershuttle",instance="edge",reason="rpm_limit"}'
+        values: '0+20x20'
+      - series: 'infershuttle_admission_rejected_total{job="infershuttle",instance="edge",reason="queue_timeout"}'
+        values: '0x8 1+1x11'
+      - series: 'infershuttle_log_dropped_total{job="infershuttle",instance="edge"}'
+        values: '0x18 1 1'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: InferShuttleQueuePressure
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: InferShuttleQueuePressure
+        exp_alerts:
+          - exp_labels: {job: infershuttle, instance: edge, severity: warning}
+            exp_annotations:
+              summary: Queue saturation on edge
+              description: Compare queued requests with slots and token reservations before changing concurrency.
+      - eval_time: 10m
+        alertname: InferShuttleLogLoss
+        exp_alerts:
+          - exp_labels: {job: infershuttle, instance: edge, severity: warning}
+            exp_annotations:
+              summary: Local request log loss on edge
+              description: Check write permissions, disk space and log writer saturation.
+
+  - name: A ready but stale metrics-enabled pool warrants a warning until fresh again
+    interval: 30s
+    input_series:
+      - series: 'up{job="infershuttle",instance="edge"}'
+        values: '1x12'
+      - series: 'infershuttle_pool_ready{job="infershuttle",instance="edge",model="chat",pool="a"}'
+        values: '1x12'
+      - series: 'infershuttle_pool_metrics_enabled{job="infershuttle",instance="edge",model="chat",pool="a"}'
+        values: '1x12'
+      - series: 'infershuttle_pool_metrics_fresh{job="infershuttle",instance="edge",model="chat",pool="a"}'
+        values: '0x8 1x3'
+      - series: 'infershuttle_pool_ready{job="infershuttle",instance="edge",model="chat",pool="b"}'
+        values: '1x12'
+      - series: 'infershuttle_pool_metrics_enabled{job="infershuttle",instance="edge",model="chat",pool="b"}'
+        values: '0x12'
+      - series: 'infershuttle_pool_metrics_fresh{job="infershuttle",instance="edge",model="chat",pool="b"}'
+        values: '0x12'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: InferShuttleMetricsStale
+        exp_alerts:
+          - exp_labels: {job: infershuttle, instance: edge, model: chat, pool: a, severity: warning}
+            exp_annotations:
+              summary: Load signal missing for a on edge
+              description: Inspect metrics_error, metrics_age_s and fallback dispatches. Model serving may still be healthy.
+      - eval_time: 5m
+        alertname: InferShuttleMetricsStale
+        exp_alerts: []
+
+  - name: Quota starts unknown, fails, loses a lease, then recovers
+    interval: 30s
+    input_series:
+      - series: 'up{job="infershuttle",instance="edge"}'
+        values: '1x12'
+      - series: 'infershuttle_quota_enabled{job="infershuttle",instance="edge"}'
+        values: '1x12'
+      - series: 'infershuttle_quota_available{job="infershuttle",instance="edge"}'
+        values: 'NaN NaN NaN NaN NaN 0x4 1x2'
+      - series: 'infershuttle_quota_lost_total{job="infershuttle",instance="edge"}'
+        values: '0x6 1x5'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: InferShuttleQuotaUnavailable
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: InferShuttleQuotaUnavailable
+        exp_alerts:
+          - exp_labels: {job: infershuttle, instance: edge, severity: critical}
+            exp_annotations:
+              summary: Last global quota operation failed on edge
+              description: Check Redis connectivity and admission denials. This signal changes on actual quota calls.
+      - eval_time: 4m
+        alertname: InferShuttleQuotaLeaseLost
+        exp_alerts:
+          - exp_labels: {job: infershuttle, instance: edge, severity: critical}
+            exp_annotations:
+              summary: Global quota lease lost on edge
+              description: Inspect Redis latency, lease renewals and interrupted requests.
+      - eval_time: 6m
+        alertname: InferShuttleQuotaUnavailable
+        exp_alerts: []
+
+  - name: Failed reload clears after repair, a gateway drain suppresses pool outage
+    interval: 30s
+    input_series:
+      - series: 'up{job="infershuttle",instance="edge"}'
+        values: '1x12'
+      - series: 'infershuttle_reload_error{job="infershuttle",instance="edge"}'
+        values: '1x7 0x4'
+      - series: 'infershuttle_draining{job="infershuttle",instance="edge"}'
+        values: '1x12'
+      - series: 'infershuttle_model_ready{job="infershuttle",instance="edge",model="chat"}'
+        values: '0x12'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: InferShuttleNoReadyPool
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: InferShuttleReloadFailed
+        exp_alerts:
+          - exp_labels: {job: infershuttle, instance: edge, severity: warning}
+            exp_annotations:
+              summary: Configuration reload rejected on edge
+              description: Check the catalog and validate the configuration. The last valid pool revision remains active.
+      - eval_time: 5m
+        alertname: InferShuttleReloadFailed
+        exp_alerts: []
+
+  - name: Distinguish policy and domain conflicts from transport outage while Redis is reachable
+    interval: 30s
+    input_series:
+      - series: 'up{job="infershuttle",instance="edge"}'
+        values: '1x14'
+      - series: 'infershuttle_quota_available{job="infershuttle",instance="edge"}'
+        values: '1x14'
+      - series: 'infershuttle_fleet_enabled{job="infershuttle",instance="edge"}'
+        values: '1x14'
+      - series: 'infershuttle_fleet_error{job="infershuttle",instance="edge"}'
+        values: '1x11 0x2'
+      - series: 'infershuttle_policy_mismatch{job="infershuttle",instance="edge"}'
+        values: '1x3 0x10'
+      - series: 'infershuttle_domain_uninitialized{job="infershuttle",instance="edge"}'
+        values: '0x3 1x3 0x6'
+      - series: 'infershuttle_domain_incomplete{job="infershuttle",instance="edge"}'
+        values: '0x7 1x1 0x4'
+      - series: 'infershuttle_domain_changed{job="infershuttle",instance="edge"}'
+        values: '0x9 1x1 0x2'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: InferShuttlePolicyMismatch
+        exp_alerts:
+          - exp_labels: {job: infershuttle, instance: edge, severity: critical}
+            exp_annotations:
+              summary: Shared policy mismatch on edge
+              description: Check gateway policy consistency and the configured Redis namespace before restarting.
+      - eval_time: 3m
+        alertname: InferShuttlePolicyMismatch
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: InferShuttleDomainInvalid
+        exp_alerts: &domain_alert
+          - exp_labels: {job: infershuttle, instance: edge, severity: critical}
+            exp_annotations:
+              summary: Shared domain is invalid on edge
+              description: Inspect quota.policy_error and fleet.error. Verify the expected domain before changing shared state.
+      - eval_time: 4m30s
+        alertname: InferShuttleDomainInvalid
+        exp_alerts: *domain_alert
+      - eval_time: 5m30s
+        alertname: InferShuttleDomainInvalid
+        exp_alerts: *domain_alert
+      - eval_time: 5m30s
+        alertname: InferShuttleFleetUnavailable
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: InferShuttleDomainInvalid
+        exp_alerts: []
+
+  - name: Fleet control errors and audit detail loss have independent signals
+    interval: 30s
+    input_series:
+      - series: 'up{job="infershuttle",instance="edge"}'
+        values: '1x12'
+      - series: 'infershuttle_fleet_enabled{job="infershuttle",instance="edge"}'
+        values: '1x12'
+      - series: 'infershuttle_fleet_error{job="infershuttle",instance="edge"}'
+        values: '1x6 0x5'
+      - series: 'infershuttle_audit_log_dropped_total{job="infershuttle",instance="edge"}'
+        values: '0x3 1x8'
+      - series: 'infershuttle_audit_suppressed_total{job="infershuttle",instance="edge"}'
+        values: '0x7 2x4'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: InferShuttleFleetUnavailable
+        exp_alerts:
+          - exp_labels: {job: infershuttle, instance: edge, severity: critical}
+            exp_annotations:
+              summary: Shared pool control unavailable on edge
+              description: Check the latest fleet error, Redis availability and the blocked pool reasons.
+      - eval_time: 4m
+        alertname: InferShuttleFleetUnavailable
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: InferShuttleAuditLoss
+        exp_alerts:
+          - exp_labels: {job: infershuttle, instance: edge, severity: warning}
+            exp_annotations:
+              summary: Local audit log loss on edge
+              description: Check the private log directory and disk capacity. Inspect the recent in-memory audit window.
+      - eval_time: 3m
+        alertname: InferShuttleAuditLimited
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: InferShuttleAuditLimited
+        exp_alerts:
+          - exp_labels: {job: infershuttle, instance: edge, severity: warning}
+            exp_annotations:
+              summary: Administrative write errors rate-limited on edge
+              description: Check administrative write results and operator retry loops. Successful writes still retain details.

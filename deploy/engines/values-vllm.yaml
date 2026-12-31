@@ -1,0 +1,24 @@
+# Overlay for deploy/helm/infershuttle. Use with deploy/engines/vllm.yaml.
+# Namespace inference. The gateway's Secret must also contain INFER_VLLM_KEY.
+gateway:
+  models:
+    - id: chat
+      contract: qwen3-0-6b-v1
+      max_model_len: 2048
+      max_output_tokens: 512
+      default_output_tokens: 128
+      max_num_seqs: 8
+  pools:
+    - id: vllm-a
+      model: chat
+      upstream_model: Qwen/Qwen3-0.6B
+      adapter: openai
+      contract: qwen3-0-6b-v1
+      version: v1
+      context_limit: 2048
+      supports_tools: false
+      base_url: http://qwen3-vllm.gpu.svc:8000/v1
+      api_key_env: INFER_VLLM_KEY
+      metrics_url: http://qwen3-vllm.gpu.svc:8000/metrics
+      slots: 8
+      token_capacity: 16384

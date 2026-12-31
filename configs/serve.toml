@@ -1,0 +1,77 @@
+# ./di tunnels --targets a,b   (or your independently managed port forwards)
+# ./di serve --config configs/serve.toml --check
+# Use a different random secret in each credential environment variable.
+# Keep all secret values out of this file.
+[server]
+host = "127.0.0.1"
+port = 14000
+admin_key_env = "INFER_ADMIN_KEY"
+strategy = "load-aware"
+max_queue = 64
+queue_timeout_s = 3
+first_token_timeout_s = 30
+request_timeout_s = 120
+shutdown_timeout_s = 30
+probe_interval_s = 1
+probe_timeout_s = 1
+stale_s = 3
+failure_threshold = 2
+recovery_threshold = 2
+cooldown_s = 5
+ttft_slo_ms = 1000
+tpot_slo_ms = 100
+# metrics_key_env = "INFER_METRICS_KEY"
+# log_dir = "../.run/traces"
+# otlp_endpoint = "http://127.0.0.1:4318/v1/traces"
+# redis_url_env = "INFER_REDIS_URL"
+
+# Optional named operators. Restart the gateway after changing this roster.
+# Keep admin_key_env for the existing administrator. A named admin may also
+# use role = "admin". Only maintainers declare a nonempty list of pool IDs.
+# [[operators]]
+# id = "oncall-reader"
+# role = "viewer"
+# key_env = "INFER_VIEWER_KEY"
+#
+# [[operators]]
+# id = "pool-a-maintenance"
+# role = "maintainer"
+# key_env = "INFER_MAINTAINER_KEY"
+# pools = ["a"]
+
+[[models]]
+id = "qwen3-0.6b"
+max_model_len = 2048
+max_output_tokens = 512
+default_output_tokens = 128
+max_num_seqs = 8
+# For token-aware scheduling, supply a matching, local ChatML tokenizer.
+# tokenizer_file = "../models/Qwen3-0.6B/tokenizer.json"
+
+[[tenants]]
+id = "default"
+key_env = "INFER_API_KEY"
+models = ["qwen3-0.6b"]
+max_concurrency = 24
+# rpm = 120
+# tpm = 60000
+
+[[pools]]
+id = "a"
+model = "qwen3-0.6b"
+upstream_model = "Qwen/Qwen3-0.6B"
+base_url = "http://127.0.0.1:18001/v1"
+metrics_url = "http://127.0.0.1:18201/metrics"
+namespace = "di-a"
+slots = 16
+weight = 2
+
+[[pools]]
+id = "b"
+model = "qwen3-0.6b"
+upstream_model = "Qwen/Qwen3-0.6B"
+base_url = "http://127.0.0.1:18002/v1"
+metrics_url = "http://127.0.0.1:18202/metrics"
+namespace = "di-b"
+slots = 8
+weight = 1

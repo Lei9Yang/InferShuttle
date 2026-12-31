@@ -1,0 +1,254 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["image", "existingSecret", "secretRevision", "gateway", "replicaCount", "resources", "podDisruptionBudget", "autoscaling", "networkPolicy"],
+  "properties": {
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "tag", "pullPolicy"],
+      "properties": {
+        "repository": {"type": "string", "pattern": "^[a-z0-9._:-]+(/[a-z0-9._-]+)*$"},
+        "tag": {"type": "string", "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$"},
+        "digest": {"type": "string", "pattern": "^(sha256:[a-f0-9]{64})?$"},
+        "pullPolicy": {"enum": ["IfNotPresent", "Always", "Never"]}
+      }
+    },
+    "imagePullSecrets": {"type": "array", "items": {"$ref": "#/definitions/name"}},
+    "existingSecret": {"$ref": "#/definitions/name"},
+    "secretRevision": {"type": "string", "minLength": 1},
+    "tokenizerClaim": {"type": "string", "pattern": "^([a-z0-9]([a-z0-9-.]*[a-z0-9])?)?$"},
+    "gateway": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["server", "tenants", "pools"],
+      "properties": {
+        "server": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["shutdown_timeout_s"],
+          "properties": {
+            "strategy": {"enum": ["baseline", "load-aware", "token-aware"]},
+            "ready_policy": {"enum": ["any", "all"]},
+            "probe_interval_s": {"$ref": "#/definitions/duration"},
+            "probe_timeout_s": {"$ref": "#/definitions/duration"},
+            "failure_threshold": {"$ref": "#/definitions/threshold"},
+            "recovery_threshold": {"$ref": "#/definitions/threshold"},
+            "cooldown_s": {"$ref": "#/definitions/duration"},
+            "stale_s": {"$ref": "#/definitions/duration"},
+            "request_timeout_s": {"$ref": "#/definitions/duration"},
+            "first_token_timeout_s": {"$ref": "#/definitions/duration"},
+            "shutdown_timeout_s": {"$ref": "#/definitions/threshold"},
+            "metrics_key_env": {"$ref": "#/definitions/credential"},
+            "redis_url_env": {"$ref": "#/definitions/credential"},
+            "redis_registration": {"enum": ["auto", "join"]},
+            "shared_pools": {"type": "boolean"},
+            "redis_namespace": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,96}$"},
+            "redis_lease_s": {"$ref": "#/definitions/duration"},
+            "redis_timeout_s": {"$ref": "#/definitions/duration"},
+            "max_body_bytes": {"type": "integer", "minimum": 1, "maximum": 1073741824},
+            "max_response_bytes": {"type": "integer", "minimum": 1, "maximum": 1073741824},
+            "max_connections": {"type": "integer", "minimum": 2, "maximum": 1000000},
+            "reload_interval_s": {"$ref": "#/definitions/duration"},
+            "retry_on_failure": {"type": "boolean"},
+            "max_queue": {"type": "integer", "minimum": 0, "maximum": 100000},
+            "queue_timeout_s": {"type": "number", "minimum": 0},
+            "ttft_slo_ms": {"type": "number", "minimum": 0},
+            "tpot_slo_ms": {"type": "number", "minimum": 0},
+            "log_dir": {"enum": ["/tmp/infershuttle"]},
+            "otlp_endpoint": {"$ref": "#/definitions/url"}
+          }
+        },
+        "tenants": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "key_env", "models"],
+            "properties": {
+              "id": {"$ref": "#/definitions/id"},
+              "key_env": {"$ref": "#/definitions/credential"},
+              "secondary_key_env": {"$ref": "#/definitions/credential"},
+              "models": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/definitions/model"}},
+              "priority": {"type": "integer", "minimum": 0, "maximum": 100},
+              "max_concurrency": {"$ref": "#/definitions/nonnegative"},
+              "rpm": {"$ref": "#/definitions/nonnegative"},
+              "tpm": {"$ref": "#/definitions/nonnegative"}
+            }
+          }
+        },
+        "operators": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "role", "key_env"],
+            "properties": {
+              "id": {
+                "allOf": [{"$ref": "#/definitions/id"}],
+                "maxLength": 64,
+                "not": {"enum": ["admin", "shared-admin"]}
+              },
+              "role": {"enum": ["viewer", "maintainer", "admin"]},
+              "key_env": {"$ref": "#/definitions/credential"},
+              "pools": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {"$ref": "#/definitions/id"}
+              }
+            },
+            "if": {"properties": {"role": {"const": "maintainer"}}},
+            "then": {"required": ["pools"]},
+            "else": {"not": {"required": ["pools"]}}
+          }
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id"],
+            "properties": {
+              "id": {"$ref": "#/definitions/model"},
+              "contract": {"$ref": "#/definitions/id"},
+              "tokenizer_file": {"type": "string", "pattern": "^/tokenizers/([A-Za-z0-9_][A-Za-z0-9_.-]*/)*[A-Za-z0-9_][A-Za-z0-9_.-]*$"},
+              "max_model_len": {"$ref": "#/definitions/positive"},
+              "max_output_tokens": {"$ref": "#/definitions/positive"},
+              "default_output_tokens": {"$ref": "#/definitions/positive"},
+              "max_num_seqs": {"$ref": "#/definitions/positive"}
+            }
+          }
+        },
+        "pools": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "model", "upstream_model", "base_url"],
+            "properties": {
+              "id": {"$ref": "#/definitions/id"},
+              "model": {"$ref": "#/definitions/model"},
+              "upstream_model": {"type": "string", "pattern": "^[A-Za-z0-9_./:-]{1,256}$"},
+              "base_url": {"type": "string", "pattern": "^https?://[a-zA-Z0-9_.:\\[\\]-]+(/[A-Za-z0-9._~-]+)*/v1/?$"},
+              "adapter": {"enum": ["openai", "litellm"]},
+              "version": {"$ref": "#/definitions/id"},
+              "contract": {"$ref": "#/definitions/id"},
+              "context_limit": {"$ref": "#/definitions/positive"},
+              "supports_tools": {"type": "boolean"},
+              "slots": {"$ref": "#/definitions/positive"},
+              "weight": {"$ref": "#/definitions/positive"},
+              "token_capacity": {"$ref": "#/definitions/nonnegative"},
+              "metrics_url": {"$ref": "#/definitions/url"},
+              "namespace": {"$ref": "#/definitions/id"},
+              "api_key_env": {"$ref": "#/definitions/credential"}
+            }
+          }
+        }
+      }
+    },
+    "replicaCount": {"$ref": "#/definitions/positive"},
+    "topologySpread": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled"],
+      "properties": {"enabled": {"type": "boolean"}}
+    },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["trafficDistribution"],
+      "properties": {
+        "trafficDistribution": {"enum": ["", "PreferSameNode", "PreferSameZone"]}
+      }
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requests", "limits"],
+      "properties": {
+        "requests": {"$ref": "#/definitions/quantity"},
+        "limits": {"$ref": "#/definitions/quantity"}
+      }
+    },
+    "podDisruptionBudget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled"],
+      "properties": {"enabled": {"type": "boolean"}}
+    },
+    "autoscaling": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "minReplicas", "maxReplicas", "targetCPUUtilizationPercentage"],
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "minReplicas": {"type": "integer", "minimum": 2},
+        "maxReplicas": {"type": "integer", "minimum": 2},
+        "targetCPUUtilizationPercentage": {"type": "integer", "minimum": 1, "maximum": 100}
+      }
+    },
+    "httpRoute": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled"],
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "hostname": {
+          "type": "string", "maxLength": 253,
+          "pattern": "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$"
+        },
+        "parentRef": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "namespace", "sectionName"],
+          "properties": {
+            "name": {"$ref": "#/definitions/name"},
+            "namespace": {"$ref": "#/definitions/namespace"},
+            "sectionName": {"$ref": "#/definitions/name"}
+          }
+        }
+      },
+      "if": {"properties": {"enabled": {"const": true}}},
+      "then": {"required": ["hostname", "parentRef"]}
+    },
+    "networkPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "allowedNamespaces"],
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "allowedNamespaces": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"$ref": "#/definitions/namespace"}
+        }
+      }
+    }
+  },
+  "definitions": {
+    "name": {"type": "string", "pattern": "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$", "maxLength": 253},
+    "namespace": {"type": "string", "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$", "maxLength": 63},
+    "credential": {"type": "string", "pattern": "^INFER_[A-Z0-9_]{1,122}$"},
+    "id": {"type": "string", "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"},
+    "model": {"type": "string", "pattern": "^[a-zA-Z0-9_][A-Za-z0-9_./:-]{0,127}$"},
+    "url": {"type": "string", "pattern": "^https?://[a-zA-Z0-9_.:\\[\\]-]+(/[A-Za-z0-9._~/-]*)?$"},
+    "positive": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+    "nonnegative": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+    "duration": {"type": "number", "minimum": 0.001, "maximum": 86400},
+    "threshold": {"type": "integer", "minimum": 1, "maximum": 86400},
+    "quantity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cpu", "memory"],
+      "properties": {
+        "cpu": {"type": "string", "pattern": "^([1-9][0-9]*m?|[0-9]+\\.[0-9]*[1-9][0-9]*)$"},
+        "memory": {"type": "string", "pattern": "^[1-9][0-9]*([KMGTE]i?)?$"}
+      }
+    }
+  }
+}

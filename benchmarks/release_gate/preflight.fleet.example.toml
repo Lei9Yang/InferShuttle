@@ -1,0 +1,19 @@
+# Two direct, ordered gateways. Each version has one global request stream.
+schema = 1
+baseline = "chat-build-17"
+candidate = "chat-build-18"
+model = "chat"
+hardware = "two-gpu"
+pools = ["a", "b"]
+changes = ["gateway"]
+gateway_scope = "fleet"
+gateway_count = 2
+topology_id = "chat-pair"
+rates = [2, 2]
+withdrawal_rate = 1
+
+[workload]
+requests = 120 # total per window across both gateways, not per gateway
+prefix_mode = "unique"
+
+# Policy and limits use the same defaults as preflight.example.toml.

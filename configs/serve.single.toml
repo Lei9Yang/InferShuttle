@@ -1,0 +1,34 @@
+# One direct Qwen3-0.6B backend. Match base_url and upstream_model to GET /v1/models.
+# ./di cluster --name a --gpus 0 uses localhost:18101 on the engine host.
+# For ./di tunnels --targets a on a different machine use 127.0.0.1:18001 instead.
+[server]
+host = "127.0.0.1"
+port = 14000
+admin_key_env = "INFER_ADMIN_KEY"
+strategy = "load-aware"
+max_queue = 16
+queue_timeout_s = 3
+ttft_slo_ms = 1000
+tpot_slo_ms = 100
+
+[[models]]
+id = "qwen3-0.6b"
+max_model_len = 2048
+max_output_tokens = 512
+default_output_tokens = 128
+
+[[tenants]]
+id = "default"
+key_env = "INFER_API_KEY"
+models = ["qwen3-0.6b"]
+max_concurrency = 8
+
+[[pools]]
+id = "a"
+model = "qwen3-0.6b"
+upstream_model = "Qwen/Qwen3-0.6B"
+base_url = "http://127.0.0.1:18101/v1"
+# api_key_env = "INFER_UPSTREAM_KEY"
+# metrics_url = "http://127.0.0.1:18201/metrics"
+# namespace = "di-a"
+slots = 8

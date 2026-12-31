@@ -1,0 +1,13 @@
+{{- if and .Values.podDisruptionBudget.enabled (ge (int (include "infershuttle.minimumReplicas" .)) 2) }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Release.Name | quote }}
+  labels:
+    {{- include "infershuttle.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      {{- include "infershuttle.selector" . | nindent 6 }}
+{{- end }}

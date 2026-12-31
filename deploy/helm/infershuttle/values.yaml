@@ -1,0 +1,104 @@
+# Build deploy/container/Dockerfile yourself. Use a trusted registry and digest in CI.
+image:
+  repository: localhost/infershuttle
+  tag: dev
+  digest: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Existing Secret in the release namespace. NEVER put credentials in values.
+existingSecret: infershuttle-credentials
+# Change this non-secret revision after rotating the Secret to roll all Pods.
+secretRevision: "1"
+# Existing PVC mounted read-only at /tokenizers for optional tokenizer_file paths.
+tokenizerClaim: ""
+
+# Each entry becomes a table in serve.toml. The keys below refer to Secret keys.
+gateway:
+  server:
+    # Do not retire the previous Pod while an alias cannot route on its replacement.
+    ready_policy: all
+    shutdown_timeout_s: 30
+    metrics_key_env: INFER_METRICS_KEY
+    # redis_url_env: INFER_REDIS_URL
+    # redis_registration: join  # Initialize the shared domain once before waiting for readiness.
+    # redis_namespace: infershuttle-production
+    # shared_pools: true  # Requires Redis and an explicit version for every pool.
+    # strategy: load-aware
+    # max_queue: 64
+    # queue_timeout_s: 2
+    # otlp_endpoint: http://otel-collector:4318/v1/traces
+  models: []
+  # Named operators use independent keys from existingSecret. Replace [] with
+  # a list like the one below. Only maintainers declare a required pool scope.
+  operators: []
+    # - {id: audit, role: viewer, key_env: INFER_AUDIT_KEY}
+    # - {id: oncall, role: maintainer, key_env: INFER_ONCALL_KEY, pools: [a]}
+    # - {id: lead, role: admin, key_env: INFER_LEAD_KEY}
+  tenants:
+    - id: default
+      key_env: INFER_API_KEY
+      models: [chat]
+      # rpm: 60
+      # tpm: 120000
+  pools:
+    - id: a
+      model: chat
+      upstream_model: Qwen/Qwen3-0.6B
+      base_url: http://dynamo-a:8000/v1
+      adapter: openai
+      # version: v1
+      # contract: qwen3-chat-v1
+      # context_limit: 2048
+      # supports_tools: false
+      slots: 8
+      weight: 1
+      # api_key_env: INFER_POOL_A_KEY
+      # token_capacity: 65536
+      # metrics_url: http://vllm-a:8080/metrics
+      # namespace: di-a
+
+# Redis quotas coordinate tenants. Pool slots remain local unless shared_pools
+# is also enabled. Queues and request routing remain process-local.
+replicaCount: 1
+# Strictly spread each rollout revision across hostnames. Requires Kubernetes
+# 1.30+ with MatchLabelKeysInPodTopologySpread enabled (the default), at least
+# two replicas or HPA minimum, and two schedulable nodes. Reserve room for a
+# surge Pod during upgrades. Without capacity, new Pods can stay Pending.
+topologySpread:
+  enabled: false
+# Optional preference for new ClusterIP connections on Kubernetes 1.35+.
+# Choose PreferSameNode or PreferSameZone. Empty keeps the proxy default.
+service:
+  trafficDistribution: ""
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+  limits:
+    cpu: "1"
+    memory: 512Mi
+
+# Created only when the minimum replica count is at least two.
+podDisruptionBudget:
+  enabled: true
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 4
+  targetCPUUtilizationPercentage: 70
+
+# Optional ingress isolation. Requires an enforcing CNI and Namespace labels.
+networkPolicy:
+  enabled: false
+  allowedNamespaces: []
+
+# Attach only two exact client paths to an existing Gateway HTTPS listener.
+# No Gateway API, GatewayClass, public Service or TLS Secret is installed.
+httpRoute:
+  enabled: false
+  # hostname: chat.example.org
+  # parentRef:
+  #   name: edge
+  #   namespace: gateway-system
+  #   sectionName: https

@@ -1,0 +1,152 @@
+# Sample thresholds. Tune against your traffic and queue budgets.
+groups:
+  - name: infershuttle
+    rules:
+      - alert: InferShuttleScrapeFailed
+        expr: up{job="infershuttle"} == 0 or absent(up{job="infershuttle"})
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Gateway metrics unavailable
+          description: Check target discovery, the read-only scrape credential and the gateway process.
+      - alert: InferShuttleNoReadyPool
+        expr: |
+          infershuttle_model_ready{job="infershuttle"} == 0
+          unless on (job, instance) (infershuttle_draining{job="infershuttle"} == 1)
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'No ready pool for {{ $labels.model }} on {{ $labels.instance }}'
+          description: Inspect readiness probes, drain state and cooldowns in /admin/status.
+      - alert: InferShuttleRequestFailures
+        expr: |
+          (
+            sum by (job, model) (rate(infershuttle_requests_total{job="infershuttle",outcome=~"error|interrupted|timeout"}[5m]))
+            / sum by (job, model) (rate(infershuttle_requests_total{job="infershuttle"}[5m]))
+          ) > 0.02
+          and sum by (job, model) (increase(infershuttle_requests_total{job="infershuttle"}[5m])) >= 50
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Errors, timeouts or interrupted streams exceed 2% for {{ $labels.model }}'
+          description: Inspect recent request traces. Clients may have received HTTP 200 before a stream failed.
+      - alert: InferShuttleSLOBreaches
+        expr: |
+          (
+            sum by (job, model) (rate(infershuttle_slo_requests_total{job="infershuttle",result="missed"}[5m]))
+            / sum by (job, model) (rate(infershuttle_slo_requests_total{job="infershuttle"}[5m]))
+          ) > 0.05
+          and sum by (job, model) (increase(infershuttle_slo_requests_total{job="infershuttle"}[5m])) >= 100
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Over 5% of requests for {{ $labels.model }} have a known SLO breach'
+          description: Review unknown samples, active thresholds, rejections, TTFT and TPOT together.
+      - alert: InferShuttleQueuePressure
+        expr: |
+          sum by (job, instance) (
+            increase(infershuttle_admission_rejected_total{job="infershuttle",reason=~"queue_full|queue_timeout"}[5m])
+          ) >= 5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Queue saturation on {{ $labels.instance }}'
+          description: Compare queued requests with slots and token reservations before changing concurrency.
+      - alert: InferShuttleLogLoss
+        expr: increase(infershuttle_log_dropped_total{job="infershuttle"}[5m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Local request log loss on {{ $labels.instance }}'
+          description: Check write permissions, disk space and log writer saturation.
+      - alert: InferShuttleMetricsStale
+        expr: |
+          (infershuttle_pool_metrics_enabled{job="infershuttle"} == 1)
+          and (infershuttle_pool_ready{job="infershuttle"} == 1)
+          and (infershuttle_pool_metrics_fresh{job="infershuttle"} == 0)
+          unless on (job, instance) (infershuttle_draining{job="infershuttle"} == 1)
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Load signal missing for {{ $labels.pool }} on {{ $labels.instance }}'
+          description: Inspect metrics_error, metrics_age_s and fallback dispatches. Model serving may still be healthy.
+      - alert: InferShuttleQuotaUnavailable
+        expr: |
+          (infershuttle_quota_enabled{job="infershuttle"} == 1)
+          and (infershuttle_quota_available{job="infershuttle"} == 0)
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Last global quota operation failed on {{ $labels.instance }}'
+          description: Check Redis connectivity and admission denials. This signal changes on actual quota calls.
+      - alert: InferShuttleQuotaLeaseLost
+        expr: increase(infershuttle_quota_lost_total{job="infershuttle"}[5m]) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Global quota lease lost on {{ $labels.instance }}'
+          description: Inspect Redis latency, lease renewals and interrupted requests.
+      - alert: InferShuttleReloadFailed
+        expr: infershuttle_reload_error{job="infershuttle"} == 1
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Configuration reload rejected on {{ $labels.instance }}'
+          description: Check the catalog and validate the configuration. The last valid pool revision remains active.
+      - alert: InferShuttlePolicyMismatch
+        expr: infershuttle_policy_mismatch{job="infershuttle"} == 1
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Shared policy mismatch on {{ $labels.instance }}'
+          description: Check gateway policy consistency and the configured Redis namespace before restarting.
+      - alert: InferShuttleDomainInvalid
+        expr: |
+          infershuttle_domain_uninitialized{job="infershuttle"} == 1
+          or infershuttle_domain_incomplete{job="infershuttle"} == 1
+          or infershuttle_domain_changed{job="infershuttle"} == 1
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Shared domain is invalid on {{ $labels.instance }}'
+          description: Inspect quota.policy_error and fleet.error. Verify the expected domain before changing shared state.
+      - alert: InferShuttleFleetUnavailable
+        expr: |
+          (infershuttle_fleet_enabled{job="infershuttle"} == 1)
+          and (infershuttle_fleet_error{job="infershuttle"} == 1)
+          unless (
+            infershuttle_policy_mismatch{job="infershuttle"} == 1
+            or infershuttle_domain_uninitialized{job="infershuttle"} == 1
+            or infershuttle_domain_incomplete{job="infershuttle"} == 1
+            or infershuttle_domain_changed{job="infershuttle"} == 1
+          )
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Shared pool control unavailable on {{ $labels.instance }}'
+          description: Check the latest fleet error, Redis availability and the blocked pool reasons.
+      - alert: InferShuttleAuditLoss
+        expr: increase(infershuttle_audit_log_dropped_total{job="infershuttle"}[5m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Local audit log loss on {{ $labels.instance }}'
+          description: Check the private log directory and disk capacity. Inspect the recent in-memory audit window.
+      - alert: InferShuttleAuditLimited
+        expr: increase(infershuttle_audit_suppressed_total{job="infershuttle"}[5m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Administrative write errors rate-limited on {{ $labels.instance }}'
+          description: Check administrative write results and operator retry loops. Successful writes still retain details.

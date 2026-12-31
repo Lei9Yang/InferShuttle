@@ -10,6 +10,7 @@ from litellm.integrations.custom_logger import CustomLogger
 
 from infer.scheduler.policy import Scheduler
 from infer.scheduler.tokens import TokenEstimator, TokenScheduler
+from infer.tunnels import ready_deadlines
 
 
 def field(obj, name):
@@ -28,10 +29,34 @@ def chunk_text(chunk):
     return value if isinstance(value, str) else ""
 
 
-class LoadRouter(CustomLogger):
+class TunnelGuard(CustomLogger):
+    """Narrow LiteLLM's candidates without choosing a deployment or changing weights."""
+
     def __init__(self, config):
         super().__init__()
         self.alias = config["alias"]
+        self.tunnels = Path(config["tunnels"]) if config.get("tunnels") else None
+        if self.tunnels:
+            self.ready = ready_deadlines(self.tunnels)
+            threading.Thread(target=self._watch_links, daemon=True, name="link-view").start()
+
+    def _watch_links(self):
+        while True:
+            time.sleep(0.05)
+            self.ready = ready_deadlines(self.tunnels)
+
+    async def async_filter_deployments(
+        self, model, healthy_deployments, messages=None, request_kwargs=None, **kwargs
+    ):
+        if self.tunnels is None or model != self.alias:
+            return healthy_deployments
+        now, ready = time.monotonic(), self.ready
+        return [d for d in healthy_deployments if ready.get(d["model_info"]["id"], 0) > now]
+
+
+class LoadRouter(TunnelGuard):
+    def __init__(self, config):
+        super().__init__(config)
         self.snapshot = Path(config["snapshot"])
         self.trace = Path(config["trace"]).open("a", buffering=1) if config.get("trace") else None
         common = config["settings"], config["weights"], config["affinity_ttl"]
@@ -83,7 +108,6 @@ class LoadRouter(CustomLogger):
         sid = metadata.get("session_id")
         tenant = metadata.get("user_api_key_team_id") or metadata.get("user_api_key_user_id")
         session = (str(tenant), str(sid)) if sid else None
-        candidates = {item["model_info"]["id"]: item for item in healthy_deployments}
         budget = None
         if self.estimator:
             inputs = messages or data.get("messages")
@@ -92,6 +116,15 @@ class LoadRouter(CustomLogger):
             else:
                 budget = self.estimator.estimate(inputs, data)
             budget = self.policy.history.forecast(budget)
+        # Recheck after asynchronous tokenization. Even the stale-metrics fallback
+        # must only see verified links; a disappeared link is never a low-load link.
+        if self.tunnels is not None:
+            healthy_deployments = await super().async_filter_deployments(
+                model, healthy_deployments
+            )
+            if not healthy_deployments:
+                return []
+        candidates = {item["model_info"]["id"]: item for item in healthy_deployments}
         score_start = time.monotonic()
         chosen, scores, reason = self.policy.pick(
             candidates, self.view, session, data.get("litellm_call_id"), score_start, budget
@@ -159,4 +192,5 @@ class LoadRouter(CustomLogger):
 
 
 if "DI_ROUTER_CONFIG" in os.environ:
-    handler = LoadRouter(json.loads(os.environ["DI_ROUTER_CONFIG"]))
+    config = json.loads(os.environ["DI_ROUTER_CONFIG"])
+    handler = TunnelGuard(config) if config.get("strategy") == "baseline" else LoadRouter(config)

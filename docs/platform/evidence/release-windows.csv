@@ -1,0 +1,13 @@
+case,seed,offered_rps,attempts_per_arm,load_ttft_ms_p95,load_tpot_ms_p95,load_attainment,load_goodput_rps,token_ttft_ms_p95,token_tpot_ms_p95,token_attainment,token_goodput_rps,any_group_regressed,capacity_verdict,withdrawal_verdict,gate
+single-light,1,4,48,304.57062,6.81644,1.0,3.92959,153.33237,6.82642,1.0,3.91554,0,block,pass,block
+single-light,2,4,48,141.32958,6.82008,1.0,3.92937,152.71425,6.88457,1.0,3.91327,1,block,pass,block
+single-light,3,8,48,106.258,6.75065,1.0,7.54202,129.07192,6.72943,1.0,7.47501,1,block,pass,block
+single-light,4,8,48,121.02787,6.72955,1.0,7.49501,156.06275,6.82539,1.0,7.56602,1,block,pass,block
+single-pressure,1,16,96,147.53363,6.80312,1.0,14.88499,181.96112,6.80346,1.0,14.95322,1,block,inconclusive,block
+single-pressure,2,16,96,105.50575,6.84892,1.0,14.9181,107.2595,6.93005,1.0,14.91442,0,block,inconclusive,block
+single-pressure,3,32,96,125.19421,6.97645,1.0,27.73076,112.06342,7.01017,1.0,27.51224,0,block,inconclusive,block
+single-pressure,4,32,96,125.40471,7.06618,1.0,27.55544,123.95483,6.89745,1.0,27.47167,1,block,inconclusive,block
+fleet-pressure,1,8,96,169.44633,6.8401,1.0,7.68171,201.89542,6.97094,1.0,7.75412,1,block,block,block
+fleet-pressure,2,8,96,188.71058,6.88842,1.0,7.76149,173.63167,6.94202,1.0,7.74432,1,block,block,block
+fleet-pressure,3,24,96,166.37854,7.03686,1.0,21.40046,128.91525,7.26845,1.0,21.36794,1,block,block,block
+fleet-pressure,4,24,96,124.46042,6.84725,1.0,21.48191,171.84538,6.91898,1.0,21.45239,1,block,block,block

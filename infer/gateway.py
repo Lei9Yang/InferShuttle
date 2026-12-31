@@ -11,6 +11,7 @@ from pathlib import Path
 from .children import Services, check_ports
 from .client import wait_ready
 from .config import LOOPBACK, ROOT, tokenizer_path
+from .tunnels import READY_TTL, TunnelFleet
 
 BASE_PAIR = ("baseline", "load-aware")
 STRATEGIES = (*BASE_PAIR, "token-aware")
@@ -32,7 +33,7 @@ def local_key(*, create=False, root=ROOT):
     return token
 
 
-def proxy_config(cfg, targets, *, checks=True, strategy="baseline"):
+def proxy_config(cfg, targets, *, checks=True, strategy="baseline", managed=False):
     if strategy not in STRATEGIES:
         raise ValueError("Unknown routing strategy")
     deployments = []
@@ -63,16 +64,32 @@ def proxy_config(cfg, targets, *, checks=True, strategy="baseline"):
             "health_check_interval": cfg["gateway"]["health_interval"],
             "background_health_checks": checks,
             "enable_health_check_routing": checks,
+            # An initial SSH outage must not blacklist a reverified link until
+            # the next (normally 60 s) generation probe. Never probe more often.
+            **({"health_check_staleness_threshold": READY_TTL} if managed and checks else {}),
         },
         "litellm_settings": {
             "telemetry": False,
-            **({"callbacks": ["infer.scheduler.hook.handler"]} if strategy != "baseline" else {}),
+            **(
+                {"callbacks": ["infer.scheduler.hook.handler"]}
+                if managed or strategy != "baseline"
+                else {}
+            ),
         },
     }
 
 
 def proxy_command(
-    cfg, targets, run_dir, master_key, *, checks=True, strategy="baseline", port=None, trace=False
+    cfg,
+    targets,
+    run_dir,
+    master_key,
+    *,
+    checks=True,
+    strategy="baseline",
+    port=None,
+    trace=False,
+    tunnel_state=None,
 ):
     sibling = Path(sys.executable).parent / "litellm"
     binary = str(sibling) if sibling.is_file() else shutil.which("litellm")
@@ -87,11 +104,12 @@ def proxy_command(
     if strategy not in files:
         raise ValueError("Unknown routing strategy")
     path = run_dir / files[strategy]
-    path.write_text(
-        json.dumps(proxy_config(cfg, targets, checks=checks, strategy=strategy), indent=2)
+    config = proxy_config(
+        cfg, targets, checks=checks, strategy=strategy, managed=tunnel_state is not None
     )
+    path.write_text(json.dumps(config, indent=2))
     env = os.environ.copy()
-    if strategy != "baseline":
+    if strategy != "baseline" or tunnel_state is not None:
         token = strategy == "token-aware"
         trace_name = "token-decisions.jsonl" if token else "decisions.jsonl"
         extra = {}
@@ -108,6 +126,8 @@ def proxy_command(
         env["DI_ROUTER_CONFIG"] = json.dumps(
             {
                 "alias": cfg["model"]["alias"],
+                "strategy": strategy,
+                "tunnels": str(tunnel_state) if tunnel_state is not None else None,
                 "settings": cfg["scheduler"],
                 "weights": {f"cluster-{k}": cfg["clusters"][k]["weight"] for k in targets},
                 "affinity_ttl": cfg["gateway"]["affinity_ttl"],
@@ -174,36 +194,64 @@ def tunnel_command(name, cluster, *, metrics=False):
     return cmd
 
 
+def _start_tunnels(services, cfg, targets, *, metrics, managed):
+    ports = [cfg["clusters"][t]["local_port"] for t in targets]
+    if metrics:
+        ports.extend(cfg["clusters"][t]["metrics_port"] for t in targets)
+    check_ports(ports)
+    commands = {t: tunnel_command(t, cfg["clusters"][t], metrics=metrics) for t in targets}
+    if managed:
+        if not shutil.which("ssh"):
+            raise ValueError("Install an OpenSSH client before managing forwards.")
+        services.tunnels = TunnelFleet(cfg, commands, services.run, metrics=metrics)
+        services.tunnels.start()
+    else:
+        for t, cmd in commands.items():
+            services.add("ssh-" + t, cmd)
+
+
+def serve_tunnels(cfg, targets, *, metrics=True):
+    """Keep local forwards available for an independently managed API process."""
+    with Services("tunnels") as services:
+        _start_tunnels(services, cfg, targets, metrics=metrics, managed=True)
+        services.wait()
+
+
 @contextmanager
-def backends(cfg, targets, *, tunnels, metrics, record=False):
+def backends(cfg, targets, *, tunnels, metrics, record=False, managed=False):
     """Keep both proxies on the same tunnels, samples and inference processes."""
     with ExitStack() as stack:
         services = stack.enter_context(Services("comparison" if record else "proxy"))
         if tunnels:
-            ports = [cfg["clusters"][t]["local_port"] for t in targets]
-            if metrics:
-                ports.extend(cfg["clusters"][t]["metrics_port"] for t in targets)
-            check_ports(ports)
-            for t in targets:
-                services.add("ssh-" + t, tunnel_command(t, cfg["clusters"][t], metrics=metrics))
-        for t in targets:
-            port = cfg["clusters"][t]["local_port"]
-            wait_ready(
-                services,
-                port,
-                cfg["model"]["name"],
-                35,
-                token=os.getenv(f"DI_API_KEY_{t.upper()}"),
+            _start_tunnels(
+                services, cfg, targets, metrics=metrics, managed=managed and not record
             )
-            print(f"  cluster-{t} verified on {port}", flush=True)
+        if services.tunnels is not None:
+            services.tunnels.wait_ready()
+        else:
+            for t in targets:
+                port = cfg["clusters"][t]["local_port"]
+                wait_ready(
+                    services,
+                    port,
+                    cfg["model"]["name"],
+                    35,
+                    token=os.getenv(f"DI_API_KEY_{t.upper()}"),
+                )
+                print(f"  cluster-{t} verified on {port}", flush=True)
         collector = None
         if metrics:
             from .scheduler.telemetry import Collector
 
             collector = stack.enter_context(Collector(cfg, targets, services.run, record=record))
-            state = collector.wait(services)
-            counts = {k: len(v["ranks"]) for k, v in state.items()}
-            print(f"  Live worker metrics: {counts}", flush=True)
+            if services.tunnels is None:
+                state = collector.wait(services)
+                counts = {k: len(v["ranks"]) for k, v in state.items()}
+                print(f"  Live worker metrics: {counts}", flush=True)
+            else:
+                print("  Collecting worker metrics from available targets.", flush=True)
+                # Stop retries before waiting for a possibly blocked metrics poll.
+                stack.callback(services.tunnels.cancel)
         yield services, collector
 
 
@@ -222,6 +270,7 @@ def start_proxies(services, cfg, targets, ports, *, checks=True, trace=False):
                 strategy=strategy,
                 port=port,
                 trace=trace,
+                tunnel_state=services.tunnels.path if services.tunnels is not None else None,
             ),
         )
     for port in ports.values():

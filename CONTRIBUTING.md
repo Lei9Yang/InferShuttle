@@ -1,0 +1,65 @@
+# 参与 InferShuttle
+
+[项目介绍](README.md) · [使用手册](docs/platform/README.md) · [组件分工](docs/platform/milestones.md) · [CI](.github/workflows/platform.yml) · [安全说明](SECURITY.md)
+
+## 先跑一次用户会用的入口
+
+使用 Python 3.12，在仓库根目录运行。首次安装需要软件源。基础演练只需要 CPU，使用本机临时服务。
+
+```bash
+./scripts/install.sh platform
+./di drill
+./di resilience demo
+.venv-platform/bin/python -B -m benchmarks.results
+```
+
+开发平台网关时，无需安装 CUDA 或 LiteLLM。`./di serve` 选择 `.venv-platform`，`./di gateway` 使用独立的 LiteLLM 环境。也可以设置 `DI_PYTHON` 为当前集成测试解释器的绝对路径。各角色的直接依赖和版本约束在 [requirements](requirements) 目录。
+
+| 修改内容 | 建议一起检查 |
+| --- | --- |
+| 入口、请求参数、SSE | [请求编解码](infer/platform/protocol.py)、[服务路由](infer/platform/server.py)、[OpenAPI](docs/platform/openapi.yaml)和[客户端示例](docs/platform/api.md) |
+| 调度、容量、熔断 | [策略](infer/scheduler)、[池状态](infer/platform/pools.py)、[准入](infer/platform/admission.py)和[故障演练](benchmarks/drill) |
+| 跨入口配额、排空、升级 | [租户](infer/platform/quota.py)、[共享池](infer/platform/fleet.py)、[多入口核对](infer/platform/check.py)和[集群用例](deploy/e2e/README.md) |
+| 验收标准与证据 | [容量](benchmarks/capacity)、[逐池测试](benchmarks/resilience)、[发布预检](benchmarks/release_gate)和[公开结果](docs/platform/acceptance.md) |
+| GPU 引擎、通信与 KV | [部署和模型准备](docs/deployment.md)、[通信算子](docs/ops/reproduce.md)和[Agent KV 复现](docs/cluster-kv/reproduce.md) |
+
+## 测试
+
+只跑一组网关单测和一次 CLI 联调，可直接用平台环境。
+
+```bash
+py=.venv-platform/bin/python
+"$py" -B -m unittest -v tests.test_platform_runtime tests.test_platform_protocol
+DI_LIVE=1 "$py" -B -m unittest -v tests.test_platform_smoke
+```
+
+跑完整的 CPU 套件时，建议建立单独的测试环境，避免改变部署依赖。以下命令使用 Bash。
+
+```bash
+.venv-platform/bin/python -m venv .venv-test
+py=.venv-test/bin/python
+"$py" -m pip install -r requirements/platform.txt -r requirements/gateway.txt \
+  PyYAML==6.0.5 jsonschema==4.26.0 markdown-it-py==4.4.0
+"$py" -m pip check
+export DI_PYTHON="$PWD/$py" PYTHONDONTWRITEBYTECODE=1
+export CUDA_VISIBLE_DEVICES="" HF_HUB_OFFLINE=1
+export LITELLM_LOCAL_MODEL_COST_MAP=True DO_NOT_TRACK=1
+"$py" -B -m unittest discover -v
+```
+
+设置 `DI_LIVE=1` 后再次运行会打开真实回环连接并启动临时进程。网关、LiteLLM、OpenAI SDK、Prometheus 以及 Redis/Valkey 的联调范围取决于本机工具。完整的工具版本、校验与运行步骤见[工作流](.github/workflows/platform.yml)。
+
+- `INFERSHUTTLE_TEST_REDIS_SERVER` 接受 `redis-server` 或 `valkey-server` 的绝对路径。它用于启动一次性测试实例。`INFERSHUTTLE_TEST_REDIS_URL` 仅可指向独占、可丢弃的回环数据库，测试会写入数据。不要连接已有业务实例。
+- `INFERSHUTTLE_TEST_HAPROXY` 指向本机 HAProxy 3.2 可执行文件，用于[验证双入口改连和请求不重放](deploy/edge/README.md)。
+- `INFERSHUTTLE_TEST_PROMETHEUS` 接受 Prometheus 的绝对路径。`promtool`、Helm 位于 `PATH` 时会额外检查规则和渲染结果。Kubernetes 集成验证只在[一次性集群](deploy/e2e/README.md)中执行。
+- 另设 `INFERSHUTTLE_TEST_GRAFANA_HOME` 为官方独立发行包根目录，可在隔离实例中[验证面板与查询](docs/platform/observability.md#在本机核对看板)。缺少该发行包时仍测试两种配置输出。
+- 缺少某些历史逐请求轨迹时，相应的复算测试会显示 `skipped`。公开版保留摘要和[复现方法](docs/results.md)。不应为了消除跳过而把原始数据、凭据或本机配置提交进仓库。
+
+## 提交变更前
+
+1. 描述一个可复现的用户场景、原有行为、预期行为和验证命令。修复缺陷时，保留能复现它的最小反例。涉及撤池、重试或权限时，同时覆盖失败路径。
+2. 运行 `ruff check .`、`git diff --check` 和受影响的测试。若修改了镜像或 Chart，按[交付手册](docs/platform/delivery.md)验证构建、启动和排空。
+3. 吞吐或时延的比较请写明对照组、硬件、负载和统计方式。区分模拟与实测、单个算子与完整服务、稳态撤池与故障瞬间。保留退化和未验证项。不要把不同实验的收益相加。
+4. 将本机配置放在 `configs/local.toml`、`configs/*.local.toml` 或仓库外，输出放在 `.run/`。检查待提交文件，尤其是环境变量、私有主机地址、SSH 别名、模型路径、真实提示词及完整追踪记录。
+
+提交的自有代码和文档适用[项目许可证](LICENSE)。修改第三方示例时保留其来源和适用条款。

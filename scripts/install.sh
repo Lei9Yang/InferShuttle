@@ -3,8 +3,8 @@
 set -eu -o pipefail
 cd "$(dirname "$0")/.."
 case "${1:-}" in
-  engine|gateway) role="$1";;
-  *) echo 'Usage: scripts/install.sh gateway|engine' >&2; exit 2;;
+  engine|gateway|platform) role="$1";;
+  *) echo 'Usage: scripts/install.sh platform|gateway|engine' >&2; exit 2;;
 esac
 umask 077
 venv=".venv-$role"
@@ -14,7 +14,7 @@ fi
 mkdir -p .cache
 export UV_CACHE_DIR="$PWD/.cache/uv" PIP_CACHE_DIR="$PWD/.cache/pip"
 args=(-r "requirements/$role.txt")
-if [[ -f "requirements/$role.lock" && ( "$role" = engine || "$(uname -sm)" = "Darwin arm64" ) ]]; then
+if [[ -f "requirements/$role.lock" && ( "$role" = platform || "$role" = engine || "$(uname -sm)" = "Darwin arm64" ) ]]; then
     args+=(-c "requirements/$role.lock")
 fi
 if command -v uv >/dev/null 2>&1; then

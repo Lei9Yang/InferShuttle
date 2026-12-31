@@ -1,4 +1,4 @@
-"""Commands for a per-host GPU cluster and an optional two-cluster gateway."""
+"""InferShuttle | Run GPU workers, serve multiple pools and verify failover."""
 
 import argparse
 import http.client
@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from importlib import metadata
+from importlib import import_module, metadata
 from pathlib import Path
 
 from .children import Services, check_ports
@@ -17,10 +17,28 @@ from .engine import check_cluster, check_startup_memory, cluster_plan, gpu_table
 from .gateway import STRATEGIES, backends, local_key, start_proxies
 from .operators.push import CUSTOM_TP, TP_MODES
 
+COMMANDS = {
+    "serve": ("infer.platform.server", "serve OpenAI chat across inference pools"),
+    "admin": ("infer.platform.admin", "check health, inspect traces or manage drains"),
+    "fleet-check": ("infer.platform.check", "compare direct gateways before maintenance"),
+    "init-domain": ("infer.platform.bootstrap", "initialize or verify a shared Redis domain"),
+    "catalog": ("infer.platform.catalog", "manage versioned pool definitions"),
+    "verify-pool": ("infer.platform.compat", "check a pool against its serving contract"),
+    "drill": ("benchmarks.drill.cli", "run a local fault drill without a GPU"),
+    "capacity": ("benchmarks.capacity.cli", "measure SLO-qualified capacity"),
+    "resilience": ("benchmarks.resilience.cli", "evaluate capacity with one pool offline"),
+    "release-gate": ("benchmarks.release_gate.cli", "check workload regressions"),
+}
+
 
 def arguments():
     p = argparse.ArgumentParser(prog="./di", description=__doc__)
     commands = p.add_subparsers(dest="action", required=True)
+    for name, (_, description) in COMMANDS.items():
+        commands.add_parser(name, help=description)
+    tunnels = commands.add_parser("tunnels", help="supervise independent SSH forwards")
+    tunnels.add_argument("--targets", default="a,b")
+    tunnels.add_argument("--no-metrics", action="store_true")
     commands.add_parser("doctor", help="report versions and visible GPUs without allocating VRAM")
     gpu = commands.add_parser("cluster", help="Linux: start a Dynamo frontend + a DP vLLM worker")
     gpu.add_argument("--name", default="a")
@@ -120,6 +138,9 @@ def arguments():
     mixed.add_argument("--seed", type=int, default=20261226)
     test = commands.add_parser("smoke", help="validate model discovery, chat and streaming")
     test.add_argument("--target", default="gateway", help="gateway, a or b (direct Linux port)")
+    test.add_argument("--base-url", help="platform or compatible /v1 endpoint (with --model)")
+    test.add_argument("--model", help="model alias on the platform endpoint")
+    test.add_argument("--key-env", help="platform API key variable (default INFER_API_KEY)")
     bench = commands.add_parser("bench", help="run a small closed-loop SSE session workload")
     bench.add_argument("--target", default="gateway", help="gateway or direct Linux cluster")
     bench.add_argument("--sessions", type=int, default=4)
@@ -221,10 +242,9 @@ def serve_gateway(cfg, args):
     targets = target_names(cfg, args.targets)
     port = cfg["gateway"]["port"]
     alias = cfg["model"]["alias"]
-    with backends(cfg, targets, tunnels=args.tunnels, metrics=args.strategy != "baseline") as (
-        services,
-        _,
-    ):
+    with backends(
+        cfg, targets, tunnels=args.tunnels, metrics=args.strategy != "baseline", managed=True
+    ) as (services, _):
         token = start_proxies(
             services,
             cfg,
@@ -241,6 +261,13 @@ def serve_gateway(cfg, args):
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] in COMMANDS:
+        return import_module(COMMANDS[sys.argv[1]][0]).main(sys.argv[2:])
+    if sys.argv[1:2] == ["smoke"] and any(
+        arg.partition("=")[0] in {"--base-url", "--model", "--key-env"}
+        for arg in sys.argv[2:]
+    ):
+        return import_module("infer.platform.smoke").main(sys.argv[2:])
     args = arguments()
     if args.action == "operators" and args.kind == "report":
         from benchmarks.ops.report import OUTPUT, build
@@ -250,6 +277,10 @@ def main():
     cfg = load()
     if args.action == "doctor":
         doctor(cfg)
+    elif args.action == "tunnels":
+        from .gateway import serve_tunnels
+
+        serve_tunnels(cfg, target_names(cfg, args.targets), metrics=not args.no_metrics)
     elif args.action == "cluster":
         serve_cluster(cfg, args)
     elif args.action == "pd":
@@ -304,7 +335,7 @@ def main():
 
 if __name__ == "__main__":
     try:
-        main()
+        sys.exit(main())
     except KeyboardInterrupt:
         sys.exit(130)
     except (

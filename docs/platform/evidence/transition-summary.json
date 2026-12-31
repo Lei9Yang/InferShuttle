@@ -1,0 +1,78 @@
+{
+  "planned_drain": {
+    "initial_pool": "a",
+    "in_flight": 1,
+    "preserved_stream_tokens": 194,
+    "other_pool_new_streams": [
+      24,
+      24
+    ],
+    "resumed": true
+  },
+  "tunnel_loss": {
+    "interruptions_by_attempted_route": {
+      "a": 1
+    },
+    "completed_by_attempted_route": {
+      "a->b": 1,
+      "b": 20,
+      "a": 13
+    },
+    "observations": [
+      {
+        "ms": 8.9,
+        "tunnel": "ready",
+        "pool": "open",
+        "slots": 0
+      },
+      {
+        "ms": 74.0,
+        "tunnel": "backoff",
+        "pool": "open",
+        "slots": 0
+      },
+      {
+        "ms": 592.0,
+        "tunnel": "probing",
+        "pool": "open",
+        "slots": 0
+      },
+      {
+        "ms": 1669.6,
+        "tunnel": "ready",
+        "pool": "open",
+        "slots": 0
+      },
+      {
+        "ms": 6857.0,
+        "tunnel": "ready",
+        "pool": "recovering",
+        "slots": 1
+      },
+      {
+        "ms": 7885.8,
+        "tunnel": "ready",
+        "pool": "recovering",
+        "slots": 2
+      },
+      {
+        "ms": 8834.5,
+        "tunnel": "ready",
+        "pool": "recovering",
+        "slots": 4
+      },
+      {
+        "ms": 9909.1,
+        "tunnel": "ready",
+        "pool": "recovering",
+        "slots": 8
+      },
+      {
+        "ms": 10838.0,
+        "tunnel": "ready",
+        "pool": "ready",
+        "slots": 16
+      }
+    ]
+  }
+}

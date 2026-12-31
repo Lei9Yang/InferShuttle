@@ -1,0 +1,30 @@
+# Allow only the gateway runtime and its public defaults into the build context.
+**
+!di
+!LICENSE
+!requirements/
+requirements/*
+!requirements/platform.txt
+!requirements/platform.lock
+!infer/
+infer/*
+!infer/*.py
+# Include parent directories explicitly. Classic Docker prunes ignored
+# directories before traversing nested file exceptions.
+!infer/operators/
+infer/operators/*
+!infer/operators/*.py
+!infer/scheduler/
+infer/scheduler/*
+!infer/scheduler/*.py
+!infer/platform/
+infer/platform/*
+!infer/platform/*.py
+!configs/
+configs/*
+!configs/lab.toml
+!deploy/
+deploy/*
+!deploy/container/
+deploy/container/*
+!deploy/container/lifecycle.py

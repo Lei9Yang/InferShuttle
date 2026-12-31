@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1064" height="330" viewBox="0 0 1064 330" role="img" aria-labelledby="title desc">
+  <title id="title">InferShuttle 将一个对话入口连接到两个独立推理池</title>
+  <desc id="desc">客户端使用模型别名请求网关。网关核对租户、模型能力和负载后，选择 A 或 B 池。Dynamo 负责各池内部的 vLLM 副本。部署多个网关时，可用 Redis 或 Valkey 共享配额、槽位和排空状态。两池不需要直连。</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2=".65">
+      <stop stop-color="#0c1729"/><stop offset="1" stop-color="#102934"/>
+    </linearGradient>
+    <linearGradient id="core" x2="1" y2=".8">
+      <stop stop-color="#203e64"/><stop offset="1" stop-color="#142d4a"/>
+    </linearGradient>
+    <pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="9" cy="9" r="0.85" fill="#cee8ff" opacity=".12"/>
+    </pattern>
+    <marker id="in" markerWidth="7" markerHeight="8" refX="5.4" refY="4" orient="auto">
+      <path d="M.6 1 6 4 .6 7Z" fill="#91c7ff"/>
+    </marker>
+    <marker id="out" markerWidth="7" markerHeight="8" refX="5.4" refY="4" orient="auto">
+      <path d="M.6 1 6 4 .6 7Z" fill="#65e0c7"/>
+    </marker>
+    <g id="chip" stroke="#68e3c7" stroke-width="1.65" fill="none" stroke-linecap="round">
+      <rect x="-13" y="-13" width="26" height="26" rx="4" fill="#113e42"/>
+      <rect x="-7" y="-7" width="14" height="14" rx="2"/>
+      <path d="M-7-17v4M0-17v4M7-17v4M-7 13v4M0 13v4M7 13v4M-17-7h4M-17 0h4M-17 7h4M13-7h4M13 0h4M13 7h4"/>
+    </g>
+    <style>
+      text {font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Noto Sans CJK SC",sans-serif;fill:#f2f8ff}
+      .head {font-size:22px;font-weight:650}
+      .muted {font-size:16px;fill:#bbcede}
+      .blue {font-size:16px;fill:#9fcdff}
+      .mint {font-size:16px;fill:#75ead0}
+      .mono {font-family:ui-monospace,"SFMono-Regular",Consolas,monospace;font-size:16px;fill:#bbdeff}
+    </style>
+  </defs>
+  <rect width="1064" height="330" rx="18" fill="url(#bg)"/>
+  <rect width="1064" height="330" rx="18" fill="url(#grid)"/>
+  <g text-anchor="middle">
+    <rect x="26" y="72" width="186" height="151" rx="14" fill="#152b42" stroke="#48617b"/>
+    <g stroke="#97c9ff" fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M104 97h30q5 0 5 5v16q0 5-5 5h-18l-10 8v-8h-2q-5 0-5-5v-16q0-5 5-5Z"/>
+      <path d="M109 107h20m-20 7h12"/>
+    </g>
+    <text x="119" y="163" class="head">业务应用</text>
+    <text x="119" y="194" class="mono">qwen3-0.6b</text>
+    <text x="271" y="115" class="blue">OpenAI</text>
+    <path d="M212 136H326" stroke="#91c7ff" stroke-width="2.3" marker-end="url(#in)"/>
+    <path d="M330 161H216" stroke="#91c7ff" stroke-width="2" marker-end="url(#in)"/>
+    <text x="271" y="191" class="blue">SSE</text>
+    <rect x="330" y="57" width="301" height="182" rx="15" fill="url(#core)" stroke="#7bbcff" stroke-width="1.5"/>
+    <g stroke="#9bcfff" fill="none" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M375 94h23l-7-7M398 102h-23l7 7"/>
+    </g>
+    <text x="501" y="106" font-size="26" font-weight="700">InferShuttle</text>
+    <path d="M355 127H606" stroke="#426790"/>
+    <text x="480" y="162" font-size="19">鉴权与配额 · 模型兼容性</text>
+    <text x="480" y="201" font-size="19">负载路由 · 熔断与排空</text>
+    <g stroke="#65e0c7" stroke-width="2.4" fill="none">
+      <path d="M631 148H674Q690 148 690 132V96Q690 80 706 80H753" marker-end="url(#out)"/>
+      <path d="M631 148H674Q690 148 690 164V200Q690 216 706 216H753" marker-end="url(#out)"/>
+    </g>
+    <circle cx="681" cy="148" r="5" fill="#65e0c7"/>
+    <text x="686" y="56" class="mint">直连或 SSH</text>
+    <rect x="758" y="25" width="280" height="110" rx="14" fill="#11343d" stroke="#397670"/>
+    <rect x="758" y="161" width="280" height="110" rx="14" fill="#11343d" stroke="#397670"/>
+    <g text-anchor="start">
+      <text x="779" y="68" class="head">推理池 A</text>
+      <text x="779" y="103" class="muted">Dynamo · vLLM × 2</text>
+      <text x="779" y="204" class="head">推理池 B</text>
+      <text x="779" y="239" class="muted">Dynamo · vLLM × 1</text>
+    </g>
+    <use xlink:href="#chip" x="967" y="60"/><use xlink:href="#chip" x="1009" y="60"/>
+    <use xlink:href="#chip" x="1009" y="196"/>
+    <path d="M480 239V265" stroke="#90bce8" stroke-width="2" stroke-dasharray="5 4"/>
+    <rect x="243" y="265" width="473" height="44" rx="12" fill="#132c40" stroke="#426586" stroke-dasharray="5 4"/>
+    <text x="480" y="293" class="blue">多网关可选 Redis / Valkey · 共享配额、槽位和排空状态</text>
+  </g>
+</svg>

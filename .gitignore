@@ -4,6 +4,7 @@
 .env.*
 .cache/
 .run/
+/pools.d/
 .ssh/
 id_rsa
 id_ed25519

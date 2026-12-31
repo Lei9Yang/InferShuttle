@@ -51,8 +51,8 @@ Mac 的 Collector ── 两条 SSH 转发 ── A :18201 / B :18202 的 /metri
                       普通响应结束、失败或 SSE 结束后回收在途计数
 ```
 
-- [采集器](../infer/scheduler/telemetry.py) 各自轮询 `vllm:num_requests_running`、`vllm:num_requests_waiting` 和 `vllm:kv_cache_usage_perc`。一台机器一次连接超时不会阻塞另一台的采样。网关启动时校验所选目标都能返回完整指标。运行中允许短暂采样失败，保留最后一次有效值最多 2 秒。
-- [LiteLLM 回调](../infer/scheduler/hook.py) 每 100 ms 在后台更新内存视图。请求只从 LiteLLM 提供的健康候选中选择。单侧过期则只考虑仍有新鲜数据的候选。全部过期时返回完整健康列表，交给 LiteLLM 依权重选择，此时不强制原有会话亲和。若管理的 SSH 进程本身退出，服务管理器会停止网关，需重新建立转发。
+- [采集器](../infer/scheduler/telemetry.py) 分别轮询 `vllm:num_requests_running`、`vllm:num_requests_waiting` 和 `vllm:kv_cache_usage_perc`。一台机器一次连接超时不会阻塞另一台的采样。对照实验要求全部目标及所需指标就绪。日常使用 `./di gateway --tunnels` 时，只要有一个目标通过模型探测就能启动，默认保留最后一次有效指标最多 2 秒。
+- [LiteLLM 回调](../infer/scheduler/hook.py) 每 100 ms 在后台更新内存视图。请求只从 LiteLLM 提供的健康候选中选择。单侧指标过期时优先考虑仍有新鲜数据的候选。全部过期时交给 LiteLLM 依权重选择，此时不强制原有会话亲和。[托管 SSH 转发](platform/tunnels.md)退出时只隔离该目标，独立退避重连，重新通过模型探测后才能接流。
 - [评分与会话状态](../infer/scheduler/policy.py) 使用单个 LiteLLM 进程中的在途计数和软亲和。只有正常完成后才更新会话绑定，映射有效期 3600 秒，最多保存 16,384 个会话。未收到回调的在途记录在 180 秒后淘汰。多个网关进程之间没有共享这些状态。
 - [配置](../configs/lab.toml) 中的 `baseline` 路径保留按 2∶1 权重选择的 `simple-shuffle` 和内置 `session_affinity`。新策略关闭内置强制亲和，通过健康候选过滤回调挑出一个部署，平分时按原权重选择。两条路径均未修改 LiteLLM 源码。
 

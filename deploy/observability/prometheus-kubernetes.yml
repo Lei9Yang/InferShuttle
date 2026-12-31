@@ -1,0 +1,27 @@
+# Prometheus in the Helm release namespace. Grant its ServiceAccount
+# get/list/watch of pods in that namespace. Adjust the release label below.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 30s
+rule_files:
+  - alerts.yml
+scrape_configs:
+  - job_name: infershuttle
+    metrics_path: /metrics
+    follow_redirects: false
+    authorization:
+      type: Bearer
+      credentials_file: /run/secrets/infershuttle-metrics-key
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          own_namespace: true
+        selectors:
+          - role: pod
+            label: app.kubernetes.io/name=infershuttle,app.kubernetes.io/instance=infershuttle
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_container_port_name, __meta_kubernetes_pod_phase]
+        regex: "http;Running"
+        action: keep
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod

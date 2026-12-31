@@ -2,6 +2,8 @@
 
 [项目首页](../README.md) · [调度对照](pressure/README.md) · [通信后端](communication.md) · [Agent KV](cluster-kv/README.md)
 
+> 本页部署的是独立 LiteLLM 入口 `./di gateway`。需要多租户、维护排空、共享容量或多网关时，请从[平台网关部署](platform/quickstart.md)开始。两个入口默认都占用本机 14000 端口，如需串联请按[双层配置](platform/litellm.md)分配不同的地址。
+
 只想复核随仓库提供的结果，可以直接运行[首页的离线命令](../README.md)。本页从一次真实推理开始，先用一张 GPU 验证链路，再按需增加副本或后端。所有命令都在各自机器的项目根目录执行。
 
 ## 准备环境
