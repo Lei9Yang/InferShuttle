@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1040" height="272" viewBox="0 0 1040 272" role="img" aria-labelledby="title description">
-  <title id="title">distributed-infer · 双机三卡部署</title>
+  <title id="title">InferShuttle · 双机三卡部署</title>
   <desc id="description">客户端通过 OpenAI 兼容接口请求 qwen3-0.6b。LiteLLM 在 14000 端口接收请求，使用两条独立的 SSH 隧道连接 GPU 主机。主机 A 上的 Dynamo 管理两份 vLLM 副本，主机 B 上的 Dynamo 管理一份。响应以 SSE 返回。</desc>
   <defs>
     <linearGradient id="canvas" x1="0" x2="1" y1="0" y2=".6">

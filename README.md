@@ -1,10 +1,10 @@
-# distributed-infer
+# InferShuttle
 
 **分布式大模型推理服务，兼容 OpenAI Chat Completions API。**
 
 [快速开始](#快速开始) · [部署指南](docs/deployment.md) · [请求路由](#请求路由) · [性能与复现](#性能与复现) · [MIT](LICENSE)
 
-distributed-infer 将多台 GPU 主机上的模型副本接入同一个网关。你可以从单卡起步，按需增加主机和副本，应用始终使用同一个服务地址和模型名。
+InferShuttle 将多台 GPU 主机上的模型副本接入同一个网关。你可以从单卡起步，按需增加主机和副本，应用始终使用同一个服务地址和模型名。
 
 每台主机独立部署。只要网关能通过 SSH 分别访问各台主机，就能在它们之间分流请求。后端之间无需直连，也不需要 Kubernetes 或共享文件系统。
 
@@ -26,8 +26,8 @@ distributed-infer 将多台 GPU 主机上的模型副本接入同一个网关。
 在网关和 GPU 主机上分别克隆仓库。后续命令均在仓库根目录运行。
 
 ```bash
-git clone https://github.com/Lei9Yang/distributed-infer.git
-cd distributed-infer
+git clone https://github.com/Lei9Yang/InferShuttle.git
+cd InferShuttle
 ```
 
 ### 1. 启动模型副本
