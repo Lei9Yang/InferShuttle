@@ -1,0 +1,43 @@
+{
+  "aligned_supplement": 20,
+  "controls": 240,
+  "delivery_including_warmup": [
+    {
+      "errors": 0,
+      "remote_deliver": 1230,
+      "source_write": 1230
+    },
+    {
+      "errors": 0,
+      "remote_deliver": 1230,
+      "source_write": 1230
+    }
+  ],
+  "episodes": 180,
+  "final": {
+    "leases": [
+      0,
+      0
+    ],
+    "pending": 0,
+    "releases": [
+      61,
+      60
+    ],
+    "renewals": [
+      0,
+      0
+    ],
+    "revoking": 0,
+    "sessions": 0
+  },
+  "ok": 180,
+  "outcome_counts_by_rank": null,
+  "requests": 1116,
+  "supplement": 20,
+  "switched": 63,
+  "transport_reconciled": true,
+  "verified": 20,
+  "verified_supplement": 20,
+  "warmup_requests": 10
+}

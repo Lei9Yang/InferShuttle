@@ -1,0 +1,298 @@
+{
+  "model": "Qwen/Qwen3-0.6B",
+  "versions": {
+    "dynamo": "1.8.0",
+    "vllm": "0.35.0",
+    "nixl": "1.5.2"
+  },
+  "hardware": "NVIDIA RTX PRO 5000 72GB Blackwell, PCIe P2P",
+  "allreduce_cuda_graph": {
+    "all_ranks_verified": true,
+    "custom_bf16_rounding_checked_bytes": [
+      16,
+      4080,
+      32768
+    ],
+    "ranks": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "peer_write_2mib_us": [
+      [
+        0,
+        47.072,
+        46.368,
+        45.696
+      ],
+      [
+        45.216,
+        0,
+        45.472,
+        44.64
+      ],
+      [
+        47.552,
+        46.016,
+        0,
+        46.4
+      ],
+      [
+        45.312,
+        45.248,
+        45.312,
+        0
+      ]
+    ],
+    "hierarchy_gpu_pairs": [
+      [
+        [
+          0,
+          1
+        ],
+        [
+          2,
+          3
+        ]
+      ],
+      [
+        [
+          0,
+          3
+        ],
+        [
+          1,
+          2
+        ]
+      ]
+    ],
+    "nccl_p2p": "PHB",
+    "trials": 9,
+    "cuda_graph_nodes_requested": 16,
+    "collectives_per_trial": 64,
+    "results": [
+      {
+        "bytes": 2048,
+        "nccl_us": 10.353,
+        "push_us": 3.361,
+        "hierarchical_us": 5.156
+      },
+      {
+        "bytes": 4096,
+        "nccl_us": 10.379,
+        "push_us": 3.621,
+        "hierarchical_us": 5.442
+      },
+      {
+        "bytes": 8192,
+        "nccl_us": 10.41,
+        "push_us": 4.232,
+        "hierarchical_us": 6.413
+      },
+      {
+        "bytes": 16384,
+        "nccl_us": 11.284,
+        "push_us": 5.096,
+        "hierarchical_us": 7.585
+      },
+      {
+        "bytes": 32768,
+        "nccl_us": 11.408,
+        "push_us": 7.11,
+        "hierarchical_us": 10.106
+      }
+    ]
+  },
+  "kv_staging": {
+    "trials": 7,
+    "verified": true,
+    "staging_only": true,
+    "results": [
+      {
+        "mode": "fused",
+        "raw_bytes": 4194304,
+        "payload_bytes": 4194304,
+        "local_round_trip_us": 238.28,
+        "max_abs_error": 0
+      },
+      {
+        "mode": "pipeline",
+        "raw_bytes": 4194304,
+        "payload_bytes": 4194304,
+        "local_round_trip_us": 240.09,
+        "max_abs_error": 0
+      },
+      {
+        "mode": "int8",
+        "raw_bytes": 4194304,
+        "payload_bytes": 2129920,
+        "local_round_trip_us": 179.29,
+        "max_abs_error": 0.03125
+      }
+    ]
+  },
+  "peer_kv": {
+    "transport": "UCX TCP over bond1, direct RMA, two hosts, synthetic KV (not a Dynamo deployment)",
+    "raw_bytes": 4194304,
+    "unchanged_other_pages": true,
+    "reference_match": true,
+    "results": [
+      {
+        "mode": "fused",
+        "payload_bytes": 4194304,
+        "max_abs_error": 0
+      },
+      {
+        "mode": "pipeline",
+        "payload_bytes": 4194304,
+        "max_abs_error": 0
+      },
+      {
+        "mode": "int8",
+        "payload_bytes": 2129920,
+        "max_abs_error": 0.0234375
+      }
+    ]
+  },
+  "pd_1p1d": {
+    "transport": "NIXL UCX TCP, CPU staging, same host",
+    "block_size_tokens": 64,
+    "layers": 28,
+    "pages": 4,
+    "dtype": "bfloat16",
+    "decode_received_bytes": {
+      "native": 29360128,
+      "fused": 29360128,
+      "pipeline": 29360128,
+      "int8": 14909440
+    },
+    "mp_executor_validation": {
+      "concurrent_requests_per_mode": 3,
+      "results": [
+        {
+          "mode": "int8",
+          "retrieval_checks": [
+            "ORANGE",
+            "PURPLE",
+            "SILVER"
+          ],
+          "correct": 3,
+          "nixl_chunks_per_request": [
+            3,
+            6,
+            11
+          ]
+        },
+        {
+          "mode": "pipeline",
+          "retrieval_checks": [
+            "ORANGE",
+            "PURPLE",
+            "SILVER"
+          ],
+          "correct": 3,
+          "nixl_chunks_per_request": [
+            3,
+            6,
+            11
+          ]
+        }
+      ],
+      "all_workers_exited_gracefully": true
+    }
+  },
+  "gateway": {
+    "strategy": "token-aware",
+    "target": "cluster-pd",
+    "reported_ranks": 1,
+    "reasons": [
+      "load",
+      "affinity"
+    ],
+    "ordinary_and_sse": true
+  },
+  "tp4_serving": {
+    "engine": "Dynamo + vLLM eager",
+    "ordinary_and_sse": true,
+    "active_ranks": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "push_calls_per_rank": 1995,
+    "hierarchical_calls_per_rank": 1995,
+    "counts_include_initialization": true,
+    "all_workers_exited_gracefully": true,
+    "hierarchy_probe_us": [
+      [
+        0,
+        45.664,
+        45.792,
+        45.44
+      ],
+      [
+        45.792,
+        0,
+        45.984,
+        46.432
+      ],
+      [
+        45.728,
+        45.664,
+        0,
+        45.952
+      ],
+      [
+        46.368,
+        44.992,
+        45.952,
+        0
+      ]
+    ],
+    "hierarchy_xor_masks": [
+      3,
+      1
+    ]
+  },
+  "peer_kv_model_shape": {
+    "transport": "UCX TCP over bond1, direct RMA, two hosts, synthetic KV (not a Dynamo deployment)",
+    "raw_bytes": 29360128,
+    "unchanged_other_pages": true,
+    "reference_match": true,
+    "results": [
+      {
+        "mode": "fused",
+        "payload_bytes": 29360128,
+        "max_abs_error": 0
+      },
+      {
+        "mode": "pipeline",
+        "payload_bytes": 29360128,
+        "max_abs_error": 0
+      },
+      {
+        "mode": "int8",
+        "payload_bytes": 14909440,
+        "max_abs_error": 0.0234375
+      }
+    ],
+    "layers": 28,
+    "cache_shape_per_layer": [
+      10,
+      2,
+      64,
+      8,
+      128
+    ],
+    "pages": 4,
+    "seed": 864
+  },
+  "checks": {
+    "mac_total_tests": 69,
+    "litellm_live_tests_included": 3,
+    "linux_operator_tests": 16,
+    "unchanged_scheduler_files": 5
+  }
+}

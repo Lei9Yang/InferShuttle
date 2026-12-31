@@ -1,0 +1,5 @@
+run,purpose,arm,tp,n,warm,failures,warm_errors,successes_incl_warm,tp_success,p_success,d_success,nixl_bytes,expected_incl_warm,exact_match,validated_all,custom_calls_per_rank,pynccl_min,flashinfer_min
+inspect1024-fused-15,boundary,inspect1024,,120,9,0,0,129,0,129,129,16382951424,16382951424,True,True,,,
+inspect224-fused-15,boundary,inspect224,,120,9,0,0,129,0,129,129,16382951424,16382951424,True,True,,,
+inspect1024-fused-16,boundary,inspect1024,,120,9,0,0,129,0,129,129,16382951424,16382951424,True,True,,,
+inspect224-fused-16,boundary,inspect224,,120,9,0,0,129,0,129,129,16382951424,16382951424,True,True,,,

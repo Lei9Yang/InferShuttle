@@ -1,0 +1,9 @@
+suite,backend,tasks,task_ok,calls,valid_calls,answer_ok,unique_inputs,inputs_with_any_failure,different_text_vs_native
+direct,fused,648,648,792,792,648,216,0,0
+direct,gpu,216,216,264,264,216,216,0,0
+direct,int8,648,642,792,792,642,216,2,6
+direct,native,648,648,792,792,648,216,0,0
+http,fused,72,72,72,72,72,24,0,0
+http,gpu,24,24,24,24,24,24,0,0
+http,int8,72,72,72,72,72,24,0,0
+http,native,72,72,72,72,72,24,0,0

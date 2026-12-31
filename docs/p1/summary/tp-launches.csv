@@ -1,0 +1,13 @@
+mode,bytes,name,blocks,threads,registers,events
+nccl,2048,ncclDevKernel_AllReduce_Sum_bf16_RING_LL,1,128,96,576
+flashinfer,2048,push_oneshot_param_kernel,1,512,42,576
+push,2048,push4,1,128,42,576
+hierarchical,2048,pair4,1,128,40,576
+nccl,8192,ncclDevKernel_AllReduce_Sum_bf16_RING_LL,1,256,96,576
+flashinfer,8192,push_oneshot_param_kernel,96,64,42,576
+push,8192,push4,1,256,42,576
+hierarchical,8192,pair4,1,256,40,576
+nccl,32768,ncclDevKernel_AllReduce_Sum_bf16_RING_LL,2,512,96,576
+flashinfer,32768,ipc_rsag_push_param_kernel,64,64,42,576
+push,32768,push4,1,256,42,576
+hierarchical,32768,pair4,1,256,40,576

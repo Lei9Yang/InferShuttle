@@ -1,0 +1,43 @@
+{
+  "before": [
+    {
+      "source_write": 0,
+      "remote_deliver": 0,
+      "errors": 0
+    },
+    {
+      "source_write": 0,
+      "remote_deliver": 0,
+      "errors": 0
+    }
+  ],
+  "after": [
+    {
+      "source_write": 1581,
+      "remote_deliver": 6,
+      "errors": 25
+    },
+    {
+      "source_write": 6,
+      "remote_deliver": 1581,
+      "errors": 25
+    }
+  ],
+  "final": {
+    "leases": [
+      0,
+      0
+    ],
+    "releases": [
+      20,
+      6
+    ],
+    "renewals": [
+      0,
+      2
+    ],
+    "pending": 0,
+    "revoking": 0,
+    "sessions": 0
+  }
+}

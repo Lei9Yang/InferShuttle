@@ -1,0 +1,7 @@
+mode,direction,n,kernels,memcpys,explicit_copy_bytes,name,blocks,threads,registers,wall_us,gpu_kernel_us
+fused,d2h,11,1,1,32,fused_copy,7168,256,20,741.872,574.85
+fused,h2d,11,1,1,32,fused_copy,7168,256,20,625.014,562.978
+int8,d2h,11,1,5,14909472,quant_copy,57344,256,26,544.035,102.592
+int8,h2d,11,1,5,14909472,quant_copy,57344,256,26,425.925,99.328
+native,d2h,11,28,29,29360160,vectorized_gather_kernel,256,256,32,5489.672,61.984
+native,h2d,11,28,29,29360160,index_elementwise_kernel,1024,128,48,5029.067,86.432

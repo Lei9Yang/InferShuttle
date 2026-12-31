@@ -1,0 +1,14 @@
+[
+  {
+    "rank": 0,
+    "kv_tokens": 139776,
+    "max_sequence_length": 8384,
+    "max_length_concurrency": 16.67
+  },
+  {
+    "rank": 1,
+    "kv_tokens": 139776,
+    "max_sequence_length": 8384,
+    "max_length_concurrency": 16.67
+  }
+]

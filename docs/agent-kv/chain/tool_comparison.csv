@@ -1,0 +1,11 @@
+backend,mode,attempts,identical,line_breaks,other_format,changed_call,unmatched
+fused,plain,72,72,0,0,0,0
+fused,lease,72,72,0,0,0,0
+fused,reserve,72,72,0,0,0,0
+gpu,plain,72,72,0,0,0,0
+int8,plain,70,24,42,0,4,0
+int8,lease,70,24,42,0,4,0
+int8,reserve,70,24,42,0,4,0
+native,plain,72,72,0,0,0,0
+native,lease,72,72,0,0,0,0
+native,reserve,72,72,0,0,0,0

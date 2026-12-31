@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 410" role="img" aria-labelledby="title desc">
+<title id="title">Qwen3-8B 工具往返的分阶段延迟</title>
+<desc id="desc">比较 GPU 前缀缓存和三种 BF16 CPU 保留方式。前缀复用明显缩短恢复首字，完整任务还包含首次推理和两条竞争请求。</desc>
+<rect width="1100" height="410" rx="18" fill="#f2f6f8"/>
+<g font-family="system-ui,PingFang SC,Microsoft YaHei,Noto Sans CJK SC,sans-serif" fill="#18364a" font-size="17">
+<text x="35" y="46" font-size="24" font-weight="700">Qwen3-8B　·　工具等待期间插入两条长请求</text>
+<text x="1065" y="44" fill="#526979" text-anchor="end">网关实测　/　每组 24 轮</text>
+<path d="M35 66H1065 M35 310H1065" stroke="#d0dde3"/>
+<text x="35" y="102">缓存策略</text>
+<text x="177" y="102">CPU 读回 token</text>
+<text x="392" y="102">恢复首字 P95　·　ms</text>
+<text x="744" y="102">完整任务 P95　·　ms</text>
+<text x="35" y="145" font-weight="600">仅 GPU</text>
+<text x="298" y="145" text-anchor="end">0</text>
+<rect x="392" y="129" width="226" height="18" rx="4" fill="#e1eaef"/>
+<rect x="392" y="129" width="226.000" height="18" rx="4" fill="#879baa"/>
+<text x="692" y="145" text-anchor="end" font-weight="600">973</text>
+<rect x="744" y="129" width="226" height="18" rx="4" fill="#e1eaef"/>
+<rect x="744" y="129" width="226.000" height="18" rx="4" fill="#879baa"/>
+<text x="1044" y="145" text-anchor="end" font-weight="600">4,039</text>
+<text x="35" y="190" font-weight="600">普通 LRU</text>
+<text x="298" y="190" text-anchor="end">1,600</text>
+<rect x="392" y="174" width="226" height="18" rx="4" fill="#e1eaef"/>
+<rect x="392" y="174" width="192.511" height="18" rx="4" fill="#698397"/>
+<text x="692" y="190" text-anchor="end" font-weight="600">829</text>
+<rect x="744" y="174" width="226" height="18" rx="4" fill="#e1eaef"/>
+<rect x="744" y="174" width="217.579" height="18" rx="4" fill="#698397"/>
+<text x="1044" y="190" text-anchor="end" font-weight="600">3,889</text>
+<text x="35" y="235" font-weight="600">软租约</text>
+<text x="298" y="235" text-anchor="end">7,552</text>
+<rect x="392" y="219" width="226" height="18" rx="4" fill="#e1eaef"/>
+<rect x="392" y="219" width="36.315" height="18" rx="4" fill="#466c90"/>
+<text x="692" y="235" text-anchor="end" font-weight="600">156</text>
+<rect x="744" y="219" width="226" height="18" rx="4" fill="#e1eaef"/>
+<rect x="744" y="219" width="183.257" height="18" rx="4" fill="#466c90"/>
+<text x="1044" y="235" text-anchor="end" font-weight="600">3,275</text>
+<text x="35" y="280" font-weight="600">有限保留</text>
+<text x="298" y="280" text-anchor="end">7,872</text>
+<rect x="392" y="264" width="226" height="18" rx="4" fill="#e1eaef"/>
+<rect x="392" y="264" width="27.030" height="18" rx="4" fill="#08776b"/>
+<text x="692" y="280" text-anchor="end" font-weight="600">116</text>
+<rect x="744" y="264" width="226" height="18" rx="4" fill="#e1eaef"/>
+<rect x="744" y="264" width="181.062" height="18" rx="4" fill="#08776b"/>
+<text x="1044" y="280" text-anchor="end" font-weight="600">3,236</text>
+<text x="35" y="349" fill="#08776b" font-weight="700">有限保留相对软租约</text>
+<text x="392" y="350" fill="#08776b" font-weight="700" font-size="24">-25.6%</text>
+<text x="744" y="350" fill="#08776b" font-weight="700" font-size="24">-1.2%</text>
+<text x="35" y="386" font-size="15" fill="#526979">每列独立从零起算。首字从工具返回开始计时，完整任务还包含首轮推理、中间竞争和生成。CPU 使用原生 BF16，预算 20 亿字节。</text>
+</g></svg>

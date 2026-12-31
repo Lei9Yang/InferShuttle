@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>跨副本 Agent KV 回放 · distributed-infer</title>
+<style>
+:root{--ink:#172824;--muted:#51645f;--line:#d6dfda;--paper:#f6f8f6;--green:#086955;--blue:#476da1;--orange:#c17737;--soft:#e1f3eb;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1110px,94vw);margin:30px auto 60px}
+header{border-top:3px solid var(--green);padding-top:12px}
+.meta,.between,.filters,.legend,.pair,.stage,.side,.line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.meta,.between{justify-content:space-between}
+.meta,.eyebrow{font:600 12px/1.5 var(--mono);letter-spacing:.08em;color:var(--green)}
+h1{font-size:clamp(27px,4vw,40px);letter-spacing:-.025em;line-height:1.2;margin:20px 0 10px}
+h2{margin:0;font-size:19px;line-height:1.4}
+p{margin:6px 0 0}
+.desc,.small,small,footer{color:var(--muted)}
+.small,small,footer{font-size:13px}
+a{color:var(--green);text-underline-offset:4px}
+section{margin:18px 0;background:white;border:1px solid var(--line);border-radius:13px;padding:22px}
+.filters{align-items:end;margin:26px 0 13px}
+label{display:grid;gap:4px;font-size:12px;color:var(--muted);flex:1}
+label:first-child{flex:2}
+select,button{border:1px solid #b9c9c2;background:white;color:var(--ink);padding:8px 12px;font:inherit;font-size:14px;border-radius:7px;cursor:pointer}
+select{min-width:0;width:100%;height:40px}
+button{min-height:37px}
+button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:white}
+button:hover,select:hover{border-color:var(--green)}
+:focus-visible{outline:3px solid #5597c8;outline-offset:3px}
+.results{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:18px}
+.mode{border:1px solid var(--line);border-radius:10px;padding:17px;background:white;text-align:left;display:grid;gap:7px;color:var(--ink);min-width:0}
+.mode[aria-pressed=true]{background:#f4faf7;color:var(--ink);box-shadow:inset 0 0 0 1px var(--green)}
+.mode b{font-size:22px;line-height:1.3}
+.mode .between{gap:5px}
+.meter{height:8px;border-radius:3px;background:#eaf0ed;overflow:hidden;display:flex}
+.meter i{display:block;background:var(--green)}
+.legend{font-size:12px;color:var(--muted);gap:17px}
+.legend span:before{content:"";display:inline-block;background:var(--color);height:9px;width:9px;margin-right:5px;border-radius:2px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) 25px minmax(0,1fr);gap:8px}
+.side{justify-content:space-between;padding:9px 13px;border:1px solid var(--line);border-radius:7px;background:var(--paper);gap:3px}
+.active{background:var(--soft);border-color:#9eccc0;color:#074e40}
+.side strong,.mono{font:600 13px/1.5 var(--mono)}
+.arrow{color:var(--green);font:600 20px/1.4 var(--mono);text-align:center}
+.stage{display:grid;grid-template-columns:130px minmax(230px,1fr) minmax(300px,1.15fr);gap:18px;padding:18px 0;border-bottom:1px solid var(--line)}
+.stage small{display:block}
+.stage b{font-size:15px}
+.stage .meter{height:11px;margin:7px 0}
+.stage .between{gap:4px}
+.num{font:500 12px/1.5 var(--mono);color:var(--muted)}
+.ok,.annot{color:var(--green)}
+.warn{color:#9d4b12}
+.note{border-left:3px solid #64ac96;background:#f2f9f5;padding:10px 14px;margin:17px 0 4px;color:#264c42;font-size:14px}
+#trace{margin:11px 0}
+#duplex select{width:auto;max-width:100%}
+#duplex .path{display:grid;grid-template-columns:78px 1fr 22px 1fr 22px 1fr;align-items:center;gap:10px;margin-top:13px}
+#duplex .side{min-width:0}
+#duplex .path small{display:block}
+#duplex .side strong{font:inherit;font-size:14px;font-weight:600}
+@media(max-width:780px){#duplex .path{grid-template-columns:1fr 14px 1fr 14px 1fr;gap:3px}#duplex .path>b{grid-column:1/-1}#duplex .path small{font-size:11px}#duplex .side{padding:8px 3px}#duplex .arrow{font-size:13px}}
+#contrast{margin-top:18px;border-top:1px solid var(--line);padding-top:16px}
+#contrast h3{font-size:15px;margin:0}
+#toggle{color:var(--green);min-height:30px;padding:6px 11px;font-size:13px}
+#diff{display:grid;gap:7px;margin-top:9px}
+.diff{display:flex;align-items:baseline;gap:4px 16px;flex-wrap:wrap}
+.diff b{font-size:16px}
+.diff .arrow{font-weight:400;font-size:15px;padding:0 5px}
+details{margin-top:16px}
+summary{cursor:pointer;color:var(--green)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:13px;margin-top:12px}
+th,td{padding:8px 12px;text-align:right;border-bottom:1px solid var(--line)}
+th{font-weight:500;color:var(--muted)}
+td:first-child,th:first-child{text-align:left}
+footer{max-width:980px}
+@media(max-width:780px){.results{grid-template-columns:1fr;gap:8px}.mode{padding:13px;gap:5px}.mode b{font-size:18px}.stage{grid-template-columns:1fr;gap:11px}.stage>div:first-child{display:flex;align-items:center;gap:16px}.filters{display:grid;grid-template-columns:1fr 1fr}.filters label:first-child{grid-column:span 2}section{padding:16px}.pair{gap:4px}.side{padding:8px;justify-content:center}.side strong,.side small{display:block;width:100%;text-align:center}main{margin-top:16px}.legend{margin-top:4px}}
+@media print{body{background:white}section{break-inside:avoid}.filters{margin-top:10px}*{print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="meta"><span>distributed-infer / AGENT KV</span><span>Qwen3-8B · BF16 · DP2</span></div>
+<h1>工具返回后，哪个副本保留了前缀？</h1>
+<p class="desc">逐轮查看实际服务副本、原生 CPU 租约和模型重新计算的 token。切换策略可以比较相同任务。</p>
+</header>
+<div class="filters">
+<label>实验组<select id="study"></select></label>
+<label>场景<select id="case"></select></label>
+<label>任务轮次<select id="repeat"></select></label>
+</div>
+<p id="profile" class="small"></p>
+<section>
+<div class="between"><h2>三种策略的恢复时延</h2><small id="unit"></small></div>
+<p class="small" id="help"></p>
+<div class="results" id="cards"></div>
+<p class="small">柱长表示本场景所有正式轮次的恢复首字中位数。仅统计成功提交的工具返回请求，卡片同时显示完整任务通过数。点击卡片查看逐次记录。</p>
+<div id="contrast" hidden><div class="between"><h3 id="pairTitle"></h3><button type="button" id="toggle"></button></div>
+<div id="diff"></div></div>
+</section>
+<section>
+<div class="between">
+<h2 id="focus">单次任务</h2>
+<div class="legend"><span style="--color:var(--blue)">GPU 命中</span><span style="--color:var(--green)">外部命中</span><span style="--color:var(--orange)">重算</span></div>
+</div>
+<div class="note" id="evidence" aria-live="polite"></div>
+<div id="trace"></div>
+<div class="between"><span id="end" class="small"></span><a class="small" id="csv" href="#">逐请求 CSV</a></div>
+<details><summary>请求回执与分项耗时</summary>
+<div class="scroll"><table><thead><tr><th>请求标识</th><th>服务副本</th><th>Dynamo 提示页</th><th>租约补取提示页</th><th>次级提升页</th><th>跳过写入页</th><th>提示 token</th><th>HTTP 首字 ms</th><th>提交处理 ms</th></tr></thead><tbody id="detail"></tbody></table></div></details>
+</section>
+<section id="duplex" hidden>
+<div class="between"><h2>并发验证 · 两个会话同时换卡</h2><select id="crossing" aria-label="并发验证轮次"></select></div>
+<p class="small">独立的双卡实验关闭了 G2 次级缓存池。两张卡上各有一份等待中的租约。双向交接后租约数仍为 [1, 1]，但对应的会话互换了。</p>
+<div id="paths"></div>
+<div id="crossProof" class="note" aria-live="polite"></div>
+<div class="between"><small>重叠时间只反映两条 HTTP 请求同时在途。传输按全程分方向核对。</small><a class="small" href="duplex.csv">并发记录 CSV</a></div>
+</section>
+<footer>
+<p><b>如何读图</b>　左侧深色块表示请求结束后持有租约的副本，箭头只表示租约归属发生变更。GPU 命中、外部命中和重算相加等于该请求的提示长度。外部命中可能来自本机 CPU，也可能来自 KVCR。</p>
+<p>物理传输单独核对源端写出与目标端收到的计数。只有独立的单次远端恢复、目标 GPU 零命中、回执与双端计数全部对齐，才对该次请求标出可核验的远端页数。其他情况只显示任务窗口的计数增量。取消或过期后，普通缓存页仍可能命中。</p>
+<p>配对仅比较相同输入和固定副本的工具返回。时延与重算量显示各组中位数，百分比为逐对计算相对变化后的中位数。数据来自独立启动的两次回放。</p>
+<p><a href="README.md">实验说明</a> · <a href="design.md">交接规则</a> · <a href="reproduce.md">复现方法</a></p>
+</footer>
+</main>
+<script id="captured" type="application/json">__CAPTURE__</script>
+<script>
+"use strict";
+const runs=JSON.parse(document.getElementById("captured").textContent);
+const dual=__DUPLEX__;
+const el=id=>document.getElementById(id);
+const modes={plain:"普通 LRU",lease:"原生软租约",reserve:"有限写入保护"};
+const scenarios={
+ switch:["首次换副本","工具结果交给另一张卡，检查目标是否从源端收到长前缀。"],
+ pressure:["长请求竞争","在源端插入其他长请求，再把工具结果交给另一张卡。"],
+ bounce:["往返交接","同一会话连续执行三次工具调用，每轮交换副本。"],
+ rollback:["拒绝与重试","第二轮首次输出被主动拒绝。确认原租约保留，重试提交后再换副本。"],
+ auto:["Dynamo 自主选路","只指定首轮副本。后续请求由 Dynamo 选择落点。"],
+ expire:["租约过期","等待租约到期后再换副本。查看保护解除后缓存是否仍在。"],
+ cancel:["等待中取消","首轮完成后直接取消，不再发模型请求。"],
+ isolate:["租户隔离","用另一个租户发送完全相同的消息，检查缓存是否隔离。"],
+ local:["原副本恢复","保留原来的副本作为本地恢复对照。"]
+};
+const median=a=>{const s=a.slice().sort((x,y)=>x-y),n=s.length;return n?(s[Math.floor(n/2)]+s[Math.floor((n-1)/2)])/2:null};
+const fmt=n=>n===null?"—":n.toLocaleString("zh-CN",{maximumFractionDigits:1});
+const select=(id,arr,def)=>{const input=el(id);input.replaceChildren(...arr.map(([v,label])=>new Option(label,v)));if(arr.some(a=>a[0]===def))input.value=def};
+const set=()=>runs[el("study").value];
+const returns=s=>s.rows.filter(r=>r.index>1&&r.role==="main"&&!r.rejected);
+let mode="reserve";
+function sync(){
+ const d=set();
+ select("case",d.cases.map(k=>[k,scenarios[k][0]]),el("case").value||"pressure");
+ select("repeat",Array.from({length:d.rounds},(_,i)=>[String(i+1),`第 ${i+1} 轮 · DP${i%2} 开始`]),el("repeat").value);
+ draw();
+}
+function state(index,row){
+ const n=row.leases[index];
+ return `<div class="side ${n?'active':''}"><strong>DP${index}</strong><small>${n?'持有租约':'无租约'}</small></div>`;
+}
+function comparePair(d,key){
+ const ab=(d.comparison||[]).filter(r=>r.case===key&&r.mode===mode);
+ el("contrast").hidden=!ab.length;
+ if(!ab.length)return;
+ el("pairTitle").textContent=modes[mode]+" · 关闭补取与开启补取的配对结果";
+ el("toggle").textContent=d.fallback?"切换至关闭组":"切换至开启组";
+ el("toggle").onclick=()=>{el("study").value=d.peer;sync()};
+ el("diff").innerHTML=ab.map(r=>{
+   const direction=r.reduction_pct>=0?"缩短":"延长";
+   return `<div class="diff"><small>第 ${r.stage} 次工具返回</small><b>${fmt(r.off_ms)}<span class="arrow">→</span>${fmt(r.on_ms)} ms</b>
+   <span>配对时延${direction} ${fmt(Math.abs(r.reduction_pct))}%</span>
+   <small>${r.faster} / ${r.n} 对更快 · 重算 ${fmt(r.off_compute)} → ${fmt(r.on_compute)} token</small></div>`
+ }).join("");
+}
+function draw(){
+ const d=set(),key=el("case").value,repeat=+el("repeat").value,group=d.sessions.filter(s=>s.case===key);
+ const data=group.find(s=>s.run===repeat&&s.mode===mode);
+ comparePair(d,key);
+ el("profile").textContent=`每个副本有 ${d.capacity} 页 CPU 主缓存，写入保护上限为 ${d.quota} 页。每页 ${d.block} token。该组含 ${d.sessions.length} 个正式任务。${d.fallback?"仅当 Dynamo 未给出提示时，才可能按租约补取。":"仅使用 Dynamo 给出的提示。"}`;
+ el("unit").textContent=`${d.rounds} 轮 × 3 种策略 · 毫秒`;
+ el("help").textContent=scenarios[key][1]+(key==="pressure"?` 此组有 ${d.noise} 条干扰请求。`:"");
+ const stats=Object.keys(modes).map(m=>{const subset=group.filter(s=>s.mode===m),items=subset.flatMap(returns);
+   return {m,ok:subset.filter(s=>s.ok).length,n:items.length,t:median(items.map(r=>r.ms)),c:median(items.map(r=>r.computed))}});
+ const max=Math.max(1,...stats.map(s=>s.t||0));
+ el("cards").innerHTML=stats.map(s=>`<button class="mode" type="button" aria-pressed="${s.m===mode}" data-mode="${s.m}">
+ <div class="between"><strong>${modes[s.m]}</strong><small>${s.ok}/${d.rounds} 个任务通过</small></div>
+ <div class="between"><b>${s.n?fmt(s.t)+' ms':'无恢复请求'}</b><small>n = ${s.n}</small></div>
+ <div class="meter"><i style="width:${100*(s.t||0)/max}%"></i></div>
+ <small>重算中位数 ${fmt(s.c)} token</small></button>`).join("");
+ el("cards").querySelectorAll("button").forEach(b=>b.onclick=()=>{mode=b.dataset.mode;draw();el("cards").querySelector('[aria-pressed="true"]').focus({preventScroll:true})});
+ el("focus").textContent=`${modes[mode]} · 第 ${repeat} 轮 · ${data.ok?'通过':'未通过'}`;
+ const proof=data.confirmed?`严格核对通过，DP${data.start} 向 DP${1-data.start} 交付了 ${data.confirmed} 页，对应 ${fmt(data.confirmed*d.block)} 个 token。`:
+ `本任务窗口内，DP0 → DP1 写出 ${data.writes[0]} 页，DP1 → DP0 写出 ${data.writes[1]} 页。`;
+ el("evidence").textContent=proof+` 最终两个副本的租约数为 [${data.closed.join(", ")}]。`;
+ el("trace").innerHTML=data.rows.map(r=>{
+   const arrow=r.acquired&&r.source!==null&&r.source!==r.owner?(r.owner?"→":"←"):"·";
+   const title=r.role==="noise"?"干扰请求":r.role==="isolation"?"另一租户":r.rejected==="injected"?"拒绝并回滚":r.rejected?"校验失败":`第 ${r.index} 次请求`;
+   const info=[r.lease_fetch?`租约补取提示 ${r.lease_fetch} 页`:r.fetch?`Dynamo 提示 ${r.fetch} 页`:"",r.usable?`候选前缀 ${r.usable} 页`:"",r.renewed?"已续期":"",r.expired?"随后过期":"",r.cancelled?"随后取消":"",r.kept!==undefined&&r.kept!==null?`竞争后租约仍覆盖 ${r.kept} 页`:""].filter(Boolean);
+   const spans=["gpu","cpu","computed"].map((k,i)=>`<i style="width:${100*r[k]/r.prompt}%;background:var(--${['blue','green','orange'][i]})"></i>`).join("");
+   return `<div class="stage"><div><b class="${r.rejected?'warn':''}">${title}</b><small>DP${r.rank} 服务</small></div>
+     <div><div class="pair">${state(0,r)}<span class="arrow">${arrow}</span>${state(1,r)}</div>
+     ${info.length?'<small class="annot">'+info.join(' · ')+'</small>':''}</div>
+     <div><div class="between"><small>${r.index>1&&r.role==="main"?"恢复首字":"首字（含控制）"}</small><strong>${fmt(r.ms)} ms</strong></div>
+     <div class="meter">${spans}</div><div class="between num"><span>GPU ${fmt(r.gpu)}</span><span>外部 ${fmt(r.cpu)}</span><span>重算 ${fmt(r.computed)}</span></div></div></div>`;
+ }).join("");
+ el("detail").innerHTML=data.rows.map(r=>`<tr><td class="mono">${r.ref}</td><td>DP${r.rank}</td><td>${r.fetch-r.lease_fetch}</td><td>${r.lease_fetch}</td><td>${r.promoted}</td><td>${r.skipped}</td><td>${r.prompt}</td><td>${r.first}</td><td>${r.commit}</td></tr>`).join("");
+ el("end").textContent=`本组双向累计交付 ${fmt(d.delivered)} 页（含预热）。表中已排除预热任务。`;
+ el("csv").href=encodeURIComponent(el("study").value)+"/requests.csv";
+}
+const names=Object.keys(runs).sort((i,j)=>Number(runs[i].proxy)-Number(runs[j].proxy)||runs[j].rounds-runs[i].rounds||Number(runs[j].fallback)-Number(runs[i].fallback));
+select("study",names.map(k=>[k,`${runs[k].proxy?"Mac · LiteLLM":"Linux · 直连"} / ${runs[k].fallback?"允许租约补取":"仅 Dynamo 提示"} / ${runs[k].slots?"G2 "+runs[k].slots:"无 G2"} / ${runs[k].rounds} 轮`]),names[0]);
+el("study").onchange=sync;
+el("case").onchange=draw;
+el("repeat").onchange=draw;
+function drawDual(){
+ const r=dual[Number(el("crossing").value)];
+ const who=["A","B"];
+ el("paths").innerHTML=[0,1].map(i=>{
+   const to=1-i, stop=i===r.cancelled;
+   return `<div class="path"><b>会话 ${who[i]}</b>
+   <div class="side"><strong>DP${i}</strong><small>源端保留</small></div><span class="arrow">→</span>
+   <div class="side active"><strong>DP${to}</strong><small>加载 ${r['promoted_to_'+to]} 页</small></div><span class="arrow">→</span>
+   <div class="side"><strong>${stop?'取消':'已续期'}</strong><small>${stop?'释放租约':'完成工具链'}</small></div></div>`
+ }).join("");
+ el("crossProof").textContent=`两条工具返回请求重叠 ${fmt(r.overlap_ms)} ms。取消会话 ${who[r.cancelled]} 后，DP${r.renewed_rank} 仍可续期。最后两端租约都已释放。`;
+}
+if(dual.length){
+ el("duplex").hidden=false;
+ select("crossing",dual.map((r,i)=>[String(i),`第 ${r.repeat} 轮 · 取消会话 ${r.cancelled?"B":"A"}`]),"0");
+ el("crossing").onchange=drawDual;
+ drawDual();
+}
+sync();
+</script>
+</body>
+</html>

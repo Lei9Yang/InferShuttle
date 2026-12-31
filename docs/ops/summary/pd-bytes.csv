@@ -1,0 +1,6 @@
+arm,round,prompt,rate,matches,distinct,checked_bytes,matched_kv_vs_fused,compared_responses,length_vs_original,hash_vs_original,length_vs_fused,hash_vs_fused,length_vs_checked_fused,hash_vs_checked_fused
+fused,2,8192,3.453419,49,49,39871053824,49,40,0,0,0,0,0,0
+adaptive,2,8192,3.453419,49,49,39871053824,49,40,0,1,0,0,0,0
+adaptive-window,2,8192,3.453419,49,49,39871053824,49,40,0,0,0,1,0,1
+fused,12,1024,2.915664,49,49,6987710464,49,40,1,1,1,1,0,0
+tail,12,1024,2.915664,49,49,6987710464,49,40,0,0,1,1,0,0

@@ -1,0 +1,5 @@
+# Linux x86_64, Python 3.12, CUDA 13
+ai-dynamo[vllm]==1.8.0
+vllm==0.35.0
+nixl[cu13]==1.5.2
+kvcr==0.2.1

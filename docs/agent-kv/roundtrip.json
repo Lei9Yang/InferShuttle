@@ -1,0 +1,26 @@
+[
+  {
+    "backend": "fused",
+    "pages": 19,
+    "layers": 36,
+    "values": 89653248,
+    "bytes": 179306496,
+    "max_abs": 0.0,
+    "rmse": 0.0,
+    "reference_mismatches": 0,
+    "changed_after_second": 0,
+    "guard_mismatches": 0
+  },
+  {
+    "backend": "int8",
+    "pages": 19,
+    "layers": 36,
+    "values": 89653248,
+    "bytes": 91054080,
+    "max_abs": 0.03125,
+    "rmse": 0.007126823998987675,
+    "reference_mismatches": 0,
+    "changed_after_second": 0,
+    "guard_mismatches": 0
+  }
+]

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Qwen3-8B 双机压力测试</title>
+<style>
+:root{color-scheme:light;--ink:#172e40;--muted:#50697c;--line:#dbe4ea;--a:#036c65;--paper:#f1f5f7;font:15px/1.55 system-ui,"PingFang SC","Noto Sans CJK SC",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}body{background:var(--paper);margin:0;border-top:4px solid var(--a)}
+main{width:min(1160px,94vw);margin:32px auto 56px}a{color:var(--a);text-underline-offset:4px}
+header,.row,.legend,.tabs,footer,nav{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header b{color:var(--a);letter-spacing:.14em;font-size:12px}
+h1{font-size:clamp(25px,3vw,36px);margin:23px 0 5px;letter-spacing:-.02em}
+h2{font-size:19px;margin:0}p,footer,.legend{color:var(--muted);margin:6px 0;font-size:14px}
+button,select{font:inherit;color:inherit;cursor:pointer;background:white;border-radius:7px;padding:6px 10px;border:1px solid #bbcbd6}
+.tabs{gap:8px;justify-content:flex-start;margin:20px 0}
+button[aria-pressed=true]{background:var(--a);color:#fff;border-color:var(--a)}
+:focus-visible{outline-offset:3px;outline:3px solid #d4801d}
+section{border:1px solid var(--line);background:white;border-radius:12px;padding:22px;margin:15px 0}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right;font-size:14px}
+th,td{padding:12px 10px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:550}
+th:first-child,td:first-child{text-align:left;padding-left:2px}th:last-child,td:last-child{padding-right:2px}
+tbody tr:last-child td{border-bottom:0}td:first-child{font-weight:620}label{font-size:14px}
+#lead{font-size:16px;line-height:1.8;margin-top:10px;color:var(--ink)}
+.minus{color:#04695b}.plus{color:#9e4706}.legend{justify-content:flex-start;gap:20px;font-size:13px}
+.legend i{display:inline-block;height:10px;width:15px;background:#0f928b;margin-right:5px}
+.chart{display:block;width:100%;min-width:660px;height:auto}
+.bar{display:flex;gap:14px;align-items:center;min-width:570px;margin:12px 0;font-size:14px}
+.bar span{width:124px}.bar strong{width:105px;font-weight:600;text-align:right}.bar div{flex:1;border-radius:3px;background:#f4f7f9;height:15px}
+.bar i{border-radius:3px;display:block;height:100%}
+footer{justify-content:flex-start}#profile{margin-bottom:12px}
+@media(max-width:650px){main{margin-top:18px}section{padding:13px}.tabs button{font-size:13px}nav{font-size:13px}.row{gap:10px}}
+</style></head>
+<body><main>
+<header><b>DISTRIBUTED INFERENCE　 /　 QWEN3-8B</b><nav><a href="README.md">实验报告</a><a href="reproduce.md">复现方法</a></nav></header>
+<h1>两台主机，三种策略，谁先返回首字？</h1>
+<p>3 × RTX PRO 5000 72 GB　·　BF16　·　A 机双副本 + B 机单副本　·　<span id="capacity"></span></p>
+<div id="tabs" class="tabs" aria-label="选择负载"></div>
+<section>
+<div class="row"><h2>同一批请求的尾延迟</h2><div class="row">
+<label>查看 <select id="kind"><option value="all">全部请求</option><option value="short">短请求</option><option value="long">长请求</option></select></label>
+<label>指标 <select id="metric"><option value="ttft">首字 P95</option><option value="elapsed">完整响应 P95</option></select></label>
+</div></div>
+<p id="profile"></p><div class="scroll" id="bars"></div>
+<p id="lead" aria-live="polite"></p>
+<div class="scroll"><table><thead><tr><th>策略</th><th>成功请求</th><th>请求/s</th><th>输出 token/s</th><th>路由 P95</th><th>排队且 KV &gt; 90%</th><th>高压决策</th></tr></thead><tbody id="summary"></tbody></table></div>
+<p>柱形越短，上述请求的延迟越低。表格对应整组流量。高压决策指至少有一个候选副本的 KV 惩罚项大于零。原生加权路由不读取该项。</p>
+</section>
+<section>
+<div class="row"><h2>逐轮对照</h2><label>Token-Aware 相对 <select id="reference"><option value="load-aware">Load-Aware</option><option value="baseline">LiteLLM 原生</option></select></label></div>
+<p>每轮依次运行三种策略，轮换执行顺序。负值表示 Token-Aware 的延迟更低。</p>
+<div class="scroll"><table><thead><tr><th>轮次</th><th>原生</th><th>Load-Aware</th><th>Token-Aware</th><th>相对变化</th><th>执行顺序</th></tr></thead><tbody id="pairs"></tbody></table></div>
+</section>
+<section>
+<div class="row"><h2>三个副本的 KV 占用与等待队列</h2><div class="row">
+<label>策略 <select id="arm"><option value="baseline">LiteLLM 原生</option><option value="load-aware">Load-Aware</option><option value="token-aware" selected>Token-Aware</option></select></label>
+<label>轮次 <select id="round"></select></label></div></div>
+<div class="legend"><span><i></i>KV 使用率</span><span><i style="background:#cf6214;height:3px"></i>等待数</span><span>虚线为 90% 阈值</span></div>
+<div class="scroll" id="chart"></div>
+<p id="detail"></p><p>横轴从首条计划发送开始，直到最后一次请求结束。每组均重新等到队列清空后再发下一组。空白段没有采样。</p>
+</section>
+<footer id="sources"></footer>
+</main>
+<script>
+const data=@@EXPERIMENTS@@;
+const get=id=>document.getElementById(id);
+const titles={main:'高压',rate:'降低到达率',context:'缩短长请求',wide:'4 倍 KV 容量',stress:'4 倍容量加压',pilot:'预跑'};
+const ids=['baseline','load-aware','token-aware'],names=['LiteLLM 原生','Load-Aware','Token-Aware'];
+const short=['原生','V1','V2'],colors=['#597186','#3464b4','#00776d'];
+const f=(n,d=2)=>Number(n).toFixed(d), pct=x=>(x>0?'+':'')+f(x,1)+'%';
+const median=v=>{v=[...v].sort((a,b)=>a-b);return (v[Math.floor((v.length-1)/2)]+v[Math.floor(v.length/2)])/2};
+let study=Object.keys(data)[0];
+function trace(){
+ const p=data[study],i=Number(get('round').value)||0,r=p.arms[get('arm').value].runs[i];
+ const entries=Object.entries(r.samples),cap=Math.max(1,...entries.flatMap(([,vs])=>vs.map(v=>v[2])));
+ const T=r.duration, left=70,w=874,x=t=>left+t*w/T;
+ let g='<svg class="chart" viewBox="0 0 1010 380" role="img" aria-label="三副本 KV 和排队时间序列" style="font-size:13px;fill:#384f62">';
+ entries.forEach(([rank,vs],j)=>{
+ const base=116+j*112,h=86;
+ g+='<rect x="'+left+'" y="'+(base-h)+'" width="'+w+'" height="'+h+'" fill="#f1f6f8"/><text x="12" y="'+(base-36)+'" font-weight="bold">'+rank.toUpperCase()+'</text><text x="10" y="'+(base-h+3)+'">100%</text><text x="952" y="'+(base-h+3)+'">'+cap+' 条</text>';
+ let path='';
+ vs.forEach(([t,kv,q,n],k)=>{
+  const xpos=x(t),end=Math.min(vs[k+1]?.[0]??T,t+.8),len=Math.max(0,x(end)-xpos);
+  g+='<rect x="'+xpos+'" y="'+(base-kv*h/100)+'" width="'+len+'" height="'+(kv*h/100)+'" fill="#0f928b" opacity=".8"><title>'+f(t)+' s　KV '+f(kv,1)+'%　等待 '+q+'　运行 '+n+'</title></rect>';
+  path+=(k&&t-vs[k-1][0]<=.8?'V'+(base-h*q/cap):'M'+xpos+' '+(base-h*q/cap))+'H'+x(end);
+ });
+ g+='<path stroke="#243e56" stroke-dasharray="4 5" d="M70 '+(base-h*.9)+' h874"/><path d="'+path+'" fill="none" stroke="#cf6214" stroke-width="2.25" pointer-events="none"/>';
+ });
+ for(let k=0;k<=6;k++)g+='<text text-anchor="middle" x="'+x(k*T/6)+'" y="366">'+f(k*T/6,1)+' s</text>';
+ get('chart').innerHTML=g+'</svg>';
+ const m=r.metrics;
+ get('detail').textContent='本组共 '+f(T)+' 秒。按副本累计，有排队的时间占 '+f(m.queued_fraction*100,1)+'%，排队且 KV 超过 90% 的时间占 '+f(m.joint_fraction*100,1)+'%。峰值等待 '+m.max_wait+' 条。';
+}
+function render(){
+ const p=data[study],metric=get('kind').value+'_'+get('metric').value+'_ms_p95',ref=get('reference').value;
+ const samples=ids.map(id=>p.arms[id].all),values=samples.map(r=>r[metric]/1000),max=Math.max(...values);
+ get('tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.value===study)));
+ get('capacity').textContent='KV 占用的观测分母为每副本 '+p.grid+' 个可用页';
+ get('profile').textContent=p.rate+' 请求/秒　·　短 56 → 16，长 '+p.long.toLocaleString('en-US')+' → 128　·　长请求占 25%　·　每种策略 '+p.rounds+' 轮 × '+p.n+' 条';
+ get('bars').innerHTML=values.map((v,i)=>'<div class="bar"><span>'+names[i]+'</span><div><i style="width:'+100*v/max+'%;background:'+colors[i]+'"></i></div><strong>'+f(v,3)+' 秒</strong></div>').join('');
+ get('summary').innerHTML=samples.map((m,i)=>'<tr><td>'+names[i]+'</td><td>'+(m.attempted-m.failures)+' / '+m.attempted+'</td><td>'+f(m.requests_s,3)+'</td><td>'+f(m.output_tokens_s,1)+'</td><td>'+f(m.route_p95_ms,3)+' ms</td><td>'+f(100*m.joint_fraction,1)+'%</td><td>'+(i?m.high_decisions+' / '+m.decisions:'—')+'</td></tr>').join('');
+ const pairs=p.pairs.filter(x=>x.reference===ref),vs=pairs.map(x=>x[metric+'_pct']);
+ get('lead').textContent='相对 '+names[ids.indexOf(ref)]+'，Token-Aware 的逐轮延迟变化中位数为 '+pct(median(vs))+'，'+vs.length+' 轮中有 '+vs.filter(n=>n<0).length+' 轮更低。';
+ get('pairs').innerHTML=pairs.map((item,i)=>{
+ const runs=ids.map(id=>p.arms[id].runs[i]),order=runs.map((r,k)=>[r.pos,short[k]]).sort().map(z=>z[1]).join(' → ');
+ return '<tr><td>第 '+item.repeat+' 轮</td>'+runs.map(r=>'<td>'+f(r.metrics[metric]/1000,3)+' s</td>').join('')+'<td class="'+(vs[i]<=0?'minus':'plus')+'">'+pct(vs[i])+'</td><td>'+order+'</td></tr>';
+ }).join('');
+ get('sources').innerHTML=[['rounds.csv','逐轮统计'],['replicas.csv','逐副本统计'],['paired.csv','轮内对照'],['runs.jsonl.gz','压缩原始记录']].map(([path,label])=>'<a href="'+study+'/'+path+'">'+label+'</a>').join('');
+ trace();
+}
+function choose(key){
+ study=key;
+ get('round').innerHTML=Array.from({length:data[key].rounds},(_,i)=>'<option value="'+i+'">第 '+(i+1)+' 轮</option>').join('');
+ render();
+}
+Object.keys(data).forEach(k=>{const b=document.createElement('button');b.textContent=titles[k];b.value=k;b.onclick=()=>choose(k);get('tabs').appendChild(b)});
+['kind','metric','reference'].forEach(id=>get(id).onchange=render);
+['arm','round'].forEach(id=>get(id).onchange=trace);
+choose(study);
+</script></body></html>

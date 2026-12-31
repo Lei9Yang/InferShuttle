@@ -1,0 +1,67 @@
+# Only include equivalent model deployments in the same LiteLLM route.
+# Local private overrides belong in configs/local.toml or DI_MODEL_PATH.
+[model]
+name = "Qwen/Qwen3-0.6B"
+alias = "qwen3-0.6b"
+max_model_len = 2048
+max_num_seqs = 8
+gpu_memory_utilization = 0.18
+block_size = 64
+# vLLM 0.35 FlashAttention wheels can need newer PTX support on SM120.
+attention_backend = "TRITON_ATTN"
+
+[gateway]
+port = 14000
+affinity_ttl = 3600
+health_interval = 60
+comparison_port = 14001
+token_port = 14002
+
+# Pressure in equivalent requests per local data-parallel rank.
+[scheduler]
+poll_seconds = 0.4
+timeout_seconds = 1.0
+stale_seconds = 2.0
+queue_weight = 4.0
+kv_threshold = 0.90
+kv_penalty = 4.0
+affinity_slack = 1.5
+reservation_ttl = 180
+
+# Scheduling cost estimates, measured in equivalent decode tokens.
+[token_aware]
+encoding = "fast"
+prefill_ratio = 64
+request_unit = 64
+default_output = 64
+output_cap = 256
+minimum_work = 16
+
+# The service and forwarded port are distinct on purpose.
+# A node may offer one or more GPU replicas to its own Dynamo frontend.
+[clusters.a]
+weight = 2
+port = 18101
+local_port = 18001
+metrics_port = 18201
+kvcr_port = 18401
+
+[clusters.b]
+weight = 1
+port = 18102
+local_port = 18002
+metrics_port = 18202
+kvcr_port = 18411
+
+# One logical route. Only the decode worker contributes scheduling slots.
+[clusters.pd]
+weight = 1
+port = 18103
+local_port = 18003
+metrics_port = 18203
+kvcr_port = 18421
+
+[pd]
+prefill_metrics_port = 18303
+prefill_side_port = 18603
+decode_side_port = 18604

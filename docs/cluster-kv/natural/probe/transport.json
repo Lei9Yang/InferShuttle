@@ -1,0 +1,19 @@
+{
+  "episodes_at_start": 182,
+  "episodes_at_end": 182,
+  "workers": 1,
+  "by_rank": [
+    {
+      "source_write": 984,
+      "remote_deliver": 1107,
+      "partial": 17,
+      "failed": 0
+    },
+    {
+      "source_write": 1107,
+      "remote_deliver": 984,
+      "partial": 17,
+      "failed": 0
+    }
+  ]
+}

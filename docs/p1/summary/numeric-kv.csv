@@ -1,0 +1,17 @@
+mode,distribution,cases,elements,mismatches,max_abs_vs_bf16,rmse_vs_bf16
+fused,gaussian,64,775946240,0,0.0,0.0
+pipeline,gaussian,64,775946240,0,0.0,0.0
+int8-bulk,gaussian,64,775946240,0,0.03125,0.007124181705808653
+int8-pipeline,gaussian,64,775946240,0,0.03125,0.007124181705808653
+fused,log-scale,64,809500672,0,0.0,0.0
+pipeline,log-scale,64,809500672,0,0.0,0.0
+int8-bulk,log-scale,64,809500672,0,24.0,1.9574024814280937
+int8-pipeline,log-scale,64,809500672,0,24.0,1.9574024814280937
+fused,integers,64,775946240,0,0.0,0.0
+pipeline,integers,64,775946240,0,0.0,0.0
+int8-bulk,integers,64,775946240,0,1.0,0.6545961545167621
+int8-pipeline,integers,64,775946240,0,1.0,0.6545961545167621
+fused,zeros+outlier,64,746586112,0,0.0,0.0
+pipeline,zeros+outlier,64,746586112,0,0.0,0.0
+int8-bulk,zeros+outlier,64,746586112,0,2.015625,0.04431005611526763
+int8-pipeline,zeros+outlier,64,746586112,0,2.015625,0.04431005611526763

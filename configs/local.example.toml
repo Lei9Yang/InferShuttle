@@ -1,0 +1,20 @@
+# Copy to configs/local.toml. Use aliases defined in your local SSH configuration.
+# If the model is already on the GPU host, set model.path there or use DI_MODEL_PATH.
+# [model]
+# path = "/absolute/path/to/Qwen3-0.6B"
+# tokenizer_file = "/absolute/path/to/Qwen3-0.6B/tokenizer.json"
+
+# [token_aware]
+# encoding = "fast"  # "async" selects the alternate timing experiment
+
+# Each alias points to a host running a Dynamo frontend.
+[clusters.a]
+ssh_host = "gpu-a"
+
+[clusters.b]
+ssh_host = "gpu-b"
+# ssh_config = "/path/to/ssh-config"  # optional, for a non-default SSH configuration
+
+# In a disaggregated deployment the frontend runs alongside the decode worker.
+# [clusters.pd]
+# ssh_host = "gpu-pd"

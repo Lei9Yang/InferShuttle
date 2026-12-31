@@ -1,0 +1,58 @@
+{
+  "date": "2026-12-26",
+  "command": "./di bench --sessions 100 --turns 3 --concurrency 4",
+  "host_model": "Qwen/Qwen3-0.6B",
+  "gateway": "LiteLLM 1.115.1, macOS arm64, ssh -L",
+  "cluster_a": "2x RTX PRO 5000 72GB, vLLM DP=2 TP=1, KVCR on",
+  "cluster_b": "1x RTX PRO 5000 72GB, vLLM DP=1 TP=1, KVCR off",
+  "same_host": {
+    "model": "qwen3-0.6b",
+    "sessions": 100,
+    "turns": 3,
+    "concurrency": 4,
+    "success": 300,
+    "failed": 0,
+    "error_types": {},
+    "duration_s": 13.959,
+    "successful_requests_per_s": 21.49,
+    "ttft_ms": {
+      "p50": 115.3,
+      "p95": 213.8
+    },
+    "latency_ms": {
+      "p50": 165.1,
+      "p95": 277.6
+    },
+    "requests_by_deployment": {
+      "cluster-a": 204,
+      "cluster-b": 96
+    },
+    "comparable_sessions": 100,
+    "sessions_with_route_change": 0
+  },
+  "two_hosts": {
+    "model": "qwen3-0.6b",
+    "sessions": 100,
+    "turns": 3,
+    "concurrency": 4,
+    "success": 300,
+    "failed": 0,
+    "error_types": {},
+    "duration_s": 15.608,
+    "successful_requests_per_s": 19.22,
+    "ttft_ms": {
+      "p50": 134.7,
+      "p95": 243.6
+    },
+    "latency_ms": {
+      "p50": 188,
+      "p95": 295.2
+    },
+    "requests_by_deployment": {
+      "cluster-a": 207,
+      "cluster-b": 93
+    },
+    "comparable_sessions": 100,
+    "sessions_with_route_change": 0
+  }
+}

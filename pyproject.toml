@@ -1,0 +1,14 @@
+[project]
+name = "distributed-infer"
+version = "0.2.0"
+requires-python = ">=3.11"
+description = "Distributed LLM serving with token-aware routing, CUDA collectives and agent KV reuse"
+license = "MIT"
+dependencies = []
+
+[tool.ruff]
+line-length = 98
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]

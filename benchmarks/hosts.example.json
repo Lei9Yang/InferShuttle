@@ -1,0 +1,25 @@
+{
+  "ssh_config": "~/.ssh/config",
+  "tp": {
+    "host": "my-tp-node",
+    "output": "/data/p0-run-new"
+  },
+  "prefill": {
+    "host": "my-prefill-node",
+    "ip": "192.0.2.10",
+    "device": "bond0",
+    "gpu": 0,
+    "project": "/opt/distributed-infer",
+    "model": "/data/models/Qwen3-0.6B",
+    "output": "/data/p0-run-new"
+  },
+  "decode": {
+    "host": "my-decode-node",
+    "ip": "192.0.2.11",
+    "device": "bond0",
+    "gpu": 0,
+    "project": "/opt/distributed-infer",
+    "model": "/data/models/Qwen3-0.6B",
+    "output": "/data/p0-run-new"
+  }
+}

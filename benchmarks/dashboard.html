@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>通信与推理性能 · distributed-infer</title>
+<style>
+:root{--navy:#14283e;--sub:#536679;--rule:#dce4ea;--teal:#067965;--mint:#e4f4ef;--red:#b04927;--paper:#f5f7f8}
+*{box-sizing:border-box}
+body{margin:0;color:var(--navy);background:var(--paper);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+a{color:var(--teal);text-underline-offset:3px}b,strong{font-weight:650}
+header{background:var(--navy);color:white;border-top:6px solid #2bc1a2}
+main,.wrap{max-width:1240px;padding:0 34px;margin:auto}
+header .wrap{padding-block:30px 36px}
+.top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;font-weight:650;letter-spacing:.10em;color:#76e4ca;font-size:14px}
+nav{display:flex;gap:24px;letter-spacing:.02em}
+header a{color:#e7effc;text-decoration:none}
+h1{font-size:clamp(29px,4vw,50px);letter-spacing:-.025em;margin:22px 0 6px;line-height:1.25}
+h2{font-size:27px;margin:42px 0 6px}h3{margin:0;font-size:20px}
+p{margin:6px 0 14px;color:var(--sub)}header p{color:#d2dfec;margin:12px 0 20px}
+.summary{display:flex;gap:12px 32px;flex-wrap:wrap;color:#c9dae7;font-size:14px}
+.summary b{color:white;font-size:19px;margin-right:6px}
+section{scroll-margin-top:18px}
+.pick{display:flex;align-items:end;flex-wrap:wrap;gap:12px 18px;padding:16px 0}
+label{font-size:13px;color:var(--sub);display:flex;flex-flow:column;gap:6px;font-weight:550}
+select,button{font:inherit;cursor:pointer;color:var(--navy);border:1px solid #cbd7df;background:white;border-radius:8px;padding:10px 14px}select{font-size:15px;min-height:43px}
+button:hover,select:hover{border-color:var(--teal)}
+:focus-visible{outline:3px solid #279fdd;outline-offset:3px}
+.panel{background:#fff;border:1px solid var(--rule);border-radius:15px;padding:22px 24px;margin:8px 0 16px}
+.panel h3+small{color:var(--sub)}.panel p:last-child{margin-bottom:0}
+.mini{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:3px 0 16px}
+.mini article{padding:17px 19px;border:1px solid var(--rule);background:white;border-radius:13px}
+.mini small{display:block;color:var(--sub);font-size:14px}
+.mini strong{font-size:28px;line-height:1.6;margin-right:7px;letter-spacing:-.015em}
+.mini span{font-size:14px;color:var(--teal);font-weight:600;white-space:nowrap}
+.scroller{overflow-x:auto;margin:12px 0}
+table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap;text-align:right}
+td,th{padding:13px 11px;border-bottom:1px solid #e3e9ed}th{color:var(--sub);background:var(--paper);font-size:13px}td:first-child,th:first-child{text-align:left}td:first-child{font-weight:600}
+td span{color:var(--sub);font-weight:400}
+.up{color:var(--teal);font-weight:650}.down{color:var(--red);font-weight:650}
+tr:last-child td{border-bottom:0}tr:hover td{background:#f1f7f6}
+.key{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:8px}
+.bar{display:grid;grid-template-columns:164px 1fr 90px 86px;align-items:center;gap:16px;margin:19px 0;font-size:15px}
+.track{height:19px;border-radius:4px;background:#edf2f5;position:relative}
+.track i{display:block;height:100%;border-radius:4px}
+.bar b,.bar strong{text-align:right}
+.bar strong{font-size:14px}
+.note{color:var(--sub);font-size:14px;line-height:1.75}
+#facts{background:#ebf3f5;padding:18px;border-left:4px solid var(--teal);border-radius:4px;font-size:15px}
+#gallery{margin:6px 0 15px;border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+#gallery svg{width:100%;height:auto;display:block}
+#gallery[data-large=yes]{overflow-x:auto}#gallery[data-large=yes] svg{width:1440px}
+#images button{font-size:14px;font-weight:600}
+#images [aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:white}
+details{padding:15px 0;border-bottom:1px solid var(--rule)}summary{font-weight:650;cursor:pointer}
+footer{margin:40px auto 30px;padding-top:18px;border-top:1px solid var(--rule);display:flex;flex-wrap:wrap;gap:16px}
+[hidden]{display:none!important}
+@media(max-width:760px){main,.wrap{padding:0 16px}header .wrap{padding-block:20px}nav{gap:14px}.top{font-size:12px}.summary{gap:5px 15px}.summary b{font-size:16px}.panel{padding:15px}.mini{grid-template-columns:1fr;gap:7px}.mini article{padding:10px 13px}.mini small{display:inline-block;min-width:115px}.mini strong{font-size:22px}.bar{grid-template-columns:117px 1fr 53px 54px;gap:5px;font-size:12px}.bar strong{font-size:12px}.key{height:7px;width:7px;margin-right:4px}.track{height:13px}.pick{gap:10px}.pick select{max-width:90vw}.scroller{margin-inline:-9px}h2{margin-top:26px}}
+@media print{.pick,button,nav,footer{display:none}*{print-color-adjust:exact}.panel,.mini,#gallery{break-inside:avoid}main,.wrap{padding:0}.scroller{overflow:visible}table{font-size:11px}td,th{padding:6px}#gallery svg{max-width:100%}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div class="top"><span>DISTRIBUTED INFER　 /　P0</span><nav><a href="#service">服务对照</a><a href="#plots">实验图</a><a href="#scope">统计口径</a></nav></div>
+<h1>通信优化能让推理快多少？</h1>
+<p>Qwen3-0.6B　·　Dynamo + vLLM　·　RTX PRO 5000 72 GB　·　四卡 TP 与双机 1P1D 实测</p>
+<div class="summary" id="summary"></div>
+</div></header>
+<main>
+<noscript>请启用 JavaScript 查看交互结果，或打开 figures 目录中的静态图。</noscript>
+<section id="service"><h2>同一负载下的服务对照</h2>
+<p>选择执行模式、输入长度和并发数。基线可以切换，每个请求固定生成 64 个 token。</p>
+<div class="pick">
+<label>部署与执行模式<select id="scopePick"><option value="graph">四卡 TP4 · CUDA Graph</option><option value="eager">四卡 TP4 · Eager</option><option value="pd">双机双卡 · Eager</option></select></label>
+<label>输入 token<select id="prompt"><option>128</option><option selected>1024</option></select></label>
+<label>并发 C<select id="clients"><option>1</option><option>4</option><option selected>8</option></select></label>
+<label>比较基线<select id="base"></select></label>
+</div>
+<div id="mini" class="mini" aria-live="polite"></div>
+<div class="panel">
+<div class="pick" style="padding-top:0">
+<label>指标<select id="metric">
+<option value="output_tps">吞吐 · 输出 token/s</option><option value="rps">吞吐 · 请求/s</option>
+<option value="ttft_p50_ms">TTFT · P50</option><option value="ttft_p95_ms">TTFT · P95</option><option value="ttft_p99_ms">TTFT · P99</option>
+<option value="tpot_p50_ms">TPOT · P50</option><option value="tpot_p95_ms">TPOT · P95</option><option value="tpot_p99_ms">TPOT · P99</option>
+<option value="content_gap_p95_ms">相邻内容片段间隔 · P95</option><option value="second_event_gap_p95_ms">首个至第二个片段 · P95</option>
+<option value="latency_p95_ms">请求总时延 · P95</option><option value="goodput_rps">达标吞吐 · 请求/s</option>
+</select></label>
+<label class="slo" hidden>TTFT 上限 · ms<select id="lt"><option>25</option><option>50</option><option selected>100</option><option>200</option><option>500</option></select></label>
+<label class="slo" hidden>TPOT 上限 · ms<select id="lp"><option>2</option><option>5</option><option selected>10</option><option>20</option></select></label>
+</div>
+<div id="bars" aria-live="polite"></div>
+<div id="legend" class="note"></div>
+</div>
+<div class="panel">
+<h3>逐轮吞吐与尾延迟</h3>
+<div class="scroller"><table>
+<thead><tr><th>路径</th><th>样本数</th><th>三轮输出 token/s</th><th>TTFT　P50 / P95 / P99</th><th>TPOT　P50 / P95 / P99</th><th>达标率</th></tr></thead>
+<tbody id="results"></tbody></table></div>
+<div id="caption" class="note"></div>
+</div>
+<div id="facts"></div>
+</section>
+<section id="plots"><h2>从算子到服务的八张实验图</h2>
+<div class="pick" id="images"></div>
+<div id="gallery"></div>
+<button type="button" id="zoom">按原始尺寸查看</button>
+</section>
+<section id="scope"><h2>怎样读这些结果</h2>
+<details open><summary>实验范围与硬件</summary>
+<p>一个四卡节点与两个单卡节点，同一份模型权重与分词器。TP4 对比保留 vLLM 自动选择，并给显式 NCCL、Push、分层和 FlashInfer PCIe 设置 PHB。双机使用同一对 GPU、UCX TCP 和每个 worker 2 GiB KV。双副本在两台机器各运行一个独立的聚合 worker。</p>
+<p>请求从服务所在机器发往本地 Dynamo HTTP 入口，包含路由、引擎执行和流式响应。Mac 只负责启动及服务发现。本轮不计 LiteLLM 和用户到网关的网络开销。测试是合成闭环负载，不代表真实请求分布。</p></details>
+<details><summary>计时、重启与分位数</summary>
+<p>每种配置新启三次，每轮先发 17 条预热，正式阶段用相同顺序覆盖六个负载点。总吞吐用总量除以总计时，百分比以所选基线为分母。尾延迟用正式请求合并后线性插值。每点 108 或 216 条，P99 容易受极少量观测影响。三轮波动范围只作描述。</p>
+<p>TTFT 计到第一条非空内容。TPOT 用最后和第一条非空内容的时差除以生成 token 数减一。相邻片段是客户端可见的流式事件，并非引擎内部逐 token 时间戳。达标吞吐要求单条请求同时满足两条延迟上限，再用达标数除以总计时。</p></details>
+<details><summary>传输量、数值与负载限制</summary>
+<p>KV 合成测试核对目标页、未改动页和 INT8 的参考编解码结果。原生、Fused、Pipeline 传输 BF16。INT8 每 256 个 BF16 值附带一个 FP32 scale，传输载荷为原来的 50.78%。模型权重和长期 KV 保持 BF16。需要额外考察生成质量后才能决定是否部署 INT8。</p>
+<p>所选微基准的载荷、批大小和双机 GPU 分工会影响结论。不能把 0.6B 模型的收益直接外推至大模型、其他 GPU 或 RDMA。所有图表与表格数据均内嵌于此页，可离线使用。</p></details>
+</section>
+<footer><a href="README.md">实验报告</a><a href="reproduce.md">复现命令</a><a href="summary/serving.csv">完整服务指标</a><a href="summary/contrasts.csv">对照明细</a><a href="summary/evidence.csv">路径证据</a><a href="SHA256SUMS">校验清单</a></footer>
+</main>
+<script id="payload" type="application/json">__P0_DATA__</script>
+<script>
+"use strict";
+const el=id=>document.getElementById(id);
+const model=JSON.parse(el("payload").textContent);
+const names=model.names, colors=model.colors;
+function fmt(value,digits=1){
+  return Number(value).toLocaleString("zh-CN",{minimumFractionDigits:digits,maximumFractionDigits:digits});
+}
+function option(value,label){const o=document.createElement("option");o.value=value;o.textContent=label;return o}
+function scope(){return el("scopePick").value}
+function scopeNames(){return Object.keys(names).filter(m=>scope()==="pd"?model.pd.includes(m):m.startsWith(scope()+"-"))}
+function filtered(row){return row.clients===Number(el("clients").value)&&row.prompt===Number(el("prompt").value)}
+function label(arm){return '<span class="key" style="background:'+colors[arm]+'"></span>'+names[arm]}
+function switchScope(){
+  const base=el("base");
+  base.replaceChildren(...scopeNames().map(m=>option(m,names[m])));
+  base.value=scope()==="pd"?"native":scope()+"-nccl";
+  refresh();
+}
+function refresh(){
+  const metric=el("metric").value;
+  const slo=metric==="goodput_rps";
+  document.querySelectorAll(".slo").forEach(n=>{n.hidden=!slo});
+  const tt=Number(el("lt").value),tp=Number(el("lp").value);
+  const lookup=new Map(model.sla.filter(a=>a[1]===+el("clients").value && a[2]===+el("prompt").value && a[3]===tt && a[4]===tp).map(a=>[a[0],a]));
+  const rows=scopeNames().map(arm=>{
+    const row=model.serving.find(r=>r.arm===arm&&filtered(r));
+    const target=lookup.get(arm);
+    return {...row,pass_pct:target[5],goodput_rps:target[6]};
+  });
+  const base=rows.find(r=>r.arm===el("base").value);
+  const metrics=[["output_tps","最高吞吐","token/s",1],["ttft_p95_ms","最低 TTFT P95","ms",-1],["tpot_p95_ms","最低 TPOT P95","ms",-1]];
+  el("mini").innerHTML=metrics.map(([key,title,unit,d])=>{
+    const best=rows.reduce((a,b)=>a[key]*d>=b[key]*d?a:b);
+    return "<article><small>"+title+" · "+unit+"</small><strong>"+fmt(best[key],key==="tpot_p95_ms"?2:1)+"</strong><span>"+names[best.arm]+"</span></article>";
+  }).join("");
+  const max=Math.max(0.000001,...rows.map(r=>r[metric]));
+  const latency=metric.endsWith("_ms");
+  el("bars").innerHTML=rows.map(row=>{
+    const diff=base[metric]?((row[metric]/base[metric]-1)*100):null;
+    const isBase=row.arm===base.arm;
+    const tone=isBase||diff===null||Math.abs(diff)<0.05?"":((latency?diff<0:diff>0)?"up":"down");
+    const delta=isBase?"基线":diff===null?"—":(diff>0?"+":"")+fmt(diff)+"%";
+    return '<div class="bar"><span>'+label(row.arm)+'</span><div class="track"><i style="background:'+colors[row.arm]+';width:'+(100*row[metric]/max)+'%"></i></div><b>'+fmt(row[metric],metric==="output_tps"?1:2)+'</b><strong class="'+tone+'">'+delta+'</strong></div>';
+  }).join("");
+  el("legend").textContent=(latency?"单位 ms，越低越好。":"越高越好。")+"百分比相对 "+names[base.arm]+"，绿色为改善。基线为零时用横线标记。"+(slo?"达标吞吐按整段测试时长计算。":"");
+  function triple(row,key,n){return [50,95,99].map(q=>fmt(row[key+"_p"+q+"_ms"],n)).join(" / ")}
+  el("results").innerHTML=rows.map(row=>{
+    const values=model.runs.filter(r=>r.arm===row.arm&&filtered(r)).sort((a,b)=>a.round-b.round).map(r=>fmt(r.output_tps)).join(" / ");
+    return "<tr><td>"+label(row.arm)+"</td><td>"+row.requests+"</td><td>"+values+"</td><td>"+triple(row,"ttft",1)+"</td><td>"+triple(row,"tpot",2)+"</td><td>"+fmt(row.pass_pct)+"%</td></tr>";
+  }).join("");
+  el("caption").textContent="延迟单位 ms。当前达标率要求 TTFT ≤ "+tt+" ms 且 TPOT ≤ "+tp+" ms。选择“达标吞吐”即可调整。每个负载点的 P99 仅供参考。";
+  const exposure=scope()==="pd"?"这里固定两张单卡与同一个前端。先比较双副本与原生 1P1D，再依次切换搬运、分块和量化。INT8 两组均为有损。":
+    "vLLM 默认保留自动选择。其余配置统一使用 PHB。"+(scope()==="graph"?"FlashInfer PCIe 在本轮 vLLM 中通过 CUDA Graph 预热启用。":"Eager 调用路径包括 CPU 派发开销。");
+  el("facts").textContent=exposure;
+}
+const nb=model.serving.reduce((s,r)=>s+r.requests,0);
+const success=model.serving.reduce((s,r)=>s+r.successful,0);
+el("summary").innerHTML=[[model.arms,"种配置"],[model.runs.length/6,"次独立部署"],[model.runs.length,"个计时批次"],[fmt(nb,0),"条正式请求"],[fmt(success/nb*100,2)+"%","正式请求成功率"]].map(([n,v])=>"<span><b>"+n+"</b>"+v+"</span>").join("");
+el("scopePick").addEventListener("change",switchScope);
+for(const id of ["clients","prompt","base","metric","lt","lp"])el(id).addEventListener("change",refresh);
+const descriptions=["解码规约","配对与拓扑","KV 分段计时","TP4 吞吐","双机吞吐","TP4 延迟","双机延迟","三轮变化"];
+const gallery=el("gallery");
+function showPlot(i){
+  gallery.innerHTML=model.plots[i];
+  Array.from(el("images").children).forEach((b,j)=>b.setAttribute("aria-pressed",String(i===j)));
+  gallery.scrollLeft=0;
+}
+descriptions.forEach((label,i)=>{
+  const b=document.createElement("button");b.textContent=label;b.type="button";
+  b.addEventListener("click",()=>showPlot(i));el("images").appendChild(b);
+});
+el("zoom").addEventListener("click",()=>{
+  const large=gallery.dataset.large==="yes";
+  gallery.dataset.large=large?"no":"yes";
+  el("zoom").textContent=large?"按原始尺寸查看":"适应窗口宽度";
+});
+switchScope();
+showPlot(0);
+</script>
+</body>
+</html>

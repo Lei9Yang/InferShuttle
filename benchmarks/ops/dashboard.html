@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>通信算子实测 · distributed-infer</title>
+<style>
+:root{--ink:#142e34;--detail:#536a70;--stroke:#d7e2df;--paper:#fff;--good:#08745e;--bad:#ac4121;--accent:#afe9c8;--fade:#f1f6f4;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:#f3f6f5;color:var(--ink);font:15px/1.56 system-ui,"PingFang SC","Microsoft Yahei",sans-serif;font-variant-numeric:tabular-nums}
+header{background:#102f36;color:white}.wrap{max-width:1180px;margin:auto;padding:0 32px}.mast{padding-top:25px;padding-bottom:24px;display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
+.brand{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:600;letter-spacing:.5px}.meta{font-size:13px;color:#c4d8d9}
+h1{font-size:clamp(24px,3vw,34px);line-height:1.2;margin:9px 0 11px;font-weight:650;letter-spacing:.01em}
+h2{font-size:20px;margin:0 0 5px}p{margin:0}.headnote{color:#dcebe9;max-width:555px}.big{font:600 clamp(24px,3.3vw,34px)/1.3 var(--mono);color:var(--accent);letter-spacing:-1.3px}.headline{text-align:right}
+nav{display:flex;gap:5px;overflow:auto;scrollbar-width:thin}button,select,input{font:inherit;color:inherit}button{cursor:pointer}nav button{border:0;white-space:nowrap;padding:12px 19px;background:none;border-bottom:4px solid transparent;color:#cadcde;font-size:15px}nav button[aria-selected=true]{border-color:var(--accent);color:white;font-weight:650;background:#24454b}
+a{color:#066c61;text-underline-offset:3px}main{padding-top:22px!important}.module,.summary{background:white;border:1px solid var(--stroke);border-radius:12px;margin-bottom:18px;overflow:hidden}
+.module{padding:23px 26px}.controls, .intro{display:flex;align-items:end;flex-wrap:wrap;gap:12px}.intro{justify-content:space-between}.controls{margin-top:16px}
+label{font-size:13px;color:var(--detail);display:block}select,input,.action{display:block;border:1px solid #b5c9c8;border-radius:7px;color:var(--ink);padding:7px 10px;margin-top:4px;background:#fff;min-height:38px;font-size:14px;line-height:1.4}input{width:105px}.action{background:#edf5f3}.action:hover,button:hover{filter:brightness(1.1)}:focus-visible{outline:3px solid #de9221;outline-offset:2px}
+.description,.note,.small{font-size:13px;color:var(--detail)}.note{margin:15px 0 0;line-height:1.8}.summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.summary>div{padding:16px 25px;border-left:1px solid var(--stroke)}.summary>div:first-child{border:0}
+.total{font:600 25px/1.5 var(--mono);letter-spacing:-1px}.good{color:var(--good)}.bad{color:var(--bad)}.panel{margin-top:14px;overflow:auto}.panel:focus{outline-offset:-3px}
+table{width:100%;border-collapse:collapse;font-size:14px;white-space:nowrap;text-align:right}td,th{padding:11px 12px;border-bottom:1px solid #e0e8e6}th{font-weight:550;font-size:13px;color:var(--detail);background:var(--fade)}tr:last-child td{border-bottom:0}td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:white;font-weight:600}th:first-child{background:var(--fade)}tbody tr:hover td,tbody tr.current td{background:#edf7f3}
+.cell{border:0;background:transparent;text-align:left;padding:0;color:var(--good);font-weight:650;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:4px}.val{font:600 14px var(--mono)}
+.meter{display:inline-block;vertical-align:middle;width:112px;position:relative;height:15px;margin-right:10px;background:linear-gradient(to right,transparent calc(50% - .5px),#99a9a9 calc(50% - .5px),#99a9a9 calc(50% + .5px),transparent calc(50% + .5px))}
+.meter i{position:absolute;height:9px;top:3px;border-radius:2px;background:var(--good)}.meter .red{background:var(--bad)}.diff{text-align:right}.diff .val{display:inline-block;min-width:72px}.numb{font:14px var(--mono);letter-spacing:-.25px}
+.explain{padding:13px 15px;border-radius:8px;background:var(--fade);margin-top:16px;font-size:14px}.explain strong{display:block;margin-bottom:5px}.explain span{display:inline-block;padding-right:17px}
+footer{font-size:13px;color:var(--detail);padding-bottom:30px!important}footer a{margin-right:14px}[hidden]{display:none!important}
+.outcome{margin-top:5px}
+@media(max-width:700px){.wrap{padding:0 15px}.mast{padding-top:18px;padding-bottom:18px;gap:13px}.headline{text-align:left}.meta{font-size:12px}.headnote{font-size:14px}.big{font-size:24px}.module{padding:16px 14px}.controls{gap:9px}nav button{font-size:14px;padding:10px 12px}.summary>div{padding:10px 9px}.total{font-size:17px;letter-spacing:-.7px}.small,.description{font-size:12px}td,th{padding:9px 8px}.meter{width:58px}main{padding-top:14px!important}.module,.summary{margin-bottom:12px}.panel{max-width:100%}.summary .small{line-height:1.4}.action{font-size:13px}h2{font-size:18px}}
+.controls>*,.mast>*,.intro>*{min-width:0;max-width:100%}select{max-width:100%}.panel{overscroll-behavior-inline:contain}
+@media(max-width:570px){.mast{display:grid;grid-template-columns:1fr}.summary .total{font-size:clamp(14px,4.25vw,17px);overflow-wrap:anywhere}.summary>div{display:flex;flex-direction:column;justify-content:center;padding:11px 7px}.summary .small:first-child{min-height:2.8em}.module{padding:14px 12px}nav{justify-content:space-between;gap:1px}nav button{font-size:clamp(12px,3.5vw,14px);padding:11px 4px}.cell{font-size:13px}footer span{display:block;margin-top:6px} .meter{display:none} .headnote{max-width:330px}.headline{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap}}
+@media(max-width:700px){
+ .panel:is([data-kind="tp"],[data-kind="pd"]) tr>:nth-child(n+6),
+ .panel[data-kind="wire"] tr>:is(:nth-child(3),:nth-child(4)){display:none}
+ th{white-space:normal;word-break:normal;overflow-wrap:anywhere}
+ .panel table{table-layout:fixed}
+ .panel td,.panel th{padding:9px 4px;font-size:clamp(11px,3.13vw,14px)}
+ .diff .val, .panel .cell{font-size:inherit;min-width:0}
+ .panel[data-kind="wire"] th:first-child{width:26%}
+ .panel:is([data-kind="pd"],[data-kind="tp"]) th:first-child{width:16%}
+ .panel:is([data-kind="pd"],[data-kind="tp"]) th:nth-child(2){width:15%}
+ .panel:is([data-kind="pd"],[data-kind="tp"]) th:nth-child(5){width:25%}
+ .panel[data-kind="micro"] th:first-child{width:19%}
+ .panel[data-kind="micro"] th:nth-child(4){width:24%}
+ .meter{display:none}
+ .headnote{font-size:13px;max-width:350px}
+}
+</style></head>
+<body>
+<header><div class="wrap">
+<div class="mast"><div><div class="brand">distributed-infer / CUDA · NIXL</div>
+<h1>通信算子实测</h1><p class="headnote">Qwen3-0.6B · BF16 · RTX PRO 5000 72GB · <span style="white-space:nowrap">vLLM 0.35.0</span></p></div>
+<div class="headline"><div id="heroLabel" class="meta"></div><div id="hero" class="big"></div><div id="heroNote" class="meta"></div></div></div>
+<nav aria-label="实验视图" role="tablist"><button data-view="micro" role="tab" aria-selected="true">TP4 内核</button><button data-view="tp" role="tab" aria-selected="false">TP4 服务</button><button data-view="pd" role="tab" aria-selected="false">双机 1P1D</button><button data-view="wire" role="tab" aria-selected="false">KV 时间拆分</button></nav>
+</div></header>
+<main class="wrap">
+<section class="module">
+<div class="intro"><div><h2 id="title"></h2><p id="method" class="description"></p></div><a id="csv" class="small" href="summary/tp-micro.csv">打开汇总 CSV ↗</a></div>
+<div id="controls" class="controls"></div>
+</section>
+<div id="summary" class="summary" aria-live="polite"></div>
+<section class="module"><h2 id="table-title"></h2><div class="description" id="caption"></div>
+<div id="panel" class="panel" tabindex="0" role="region" aria-label="可横向滚动的结果表"></div>
+<div id="explainer" class="explain"></div>
+<p id="note" class="note"></p>
+</section>
+</main>
+<footer class="wrap"><a href="README.md">实验报告</a><a href="reproduce.md">复现步骤</a><a href="manifest.json">数据校验值</a><span>本页在本地重算，所有结果均来自固定的实测记录。</span></footer>
+<script id="data" type="application/json"><!--MEASUREMENTS--></script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), data=JSON.parse($("data").textContent);
+const put=(id,x)=>$(id).innerHTML=x, set=(id,x)=>$(id).textContent=x;
+const med=a=>{if(!a.length||a.some(n=>n==null))return null;const t=[...a].sort((x,y)=>x-y),m=t.length>>1;return t.length%2?t[m]:(t[m-1]+t[m])/2};
+const fmt=(v,n=2)=>v==null?"—":v.toFixed(n), diff=(x,y)=>y===0?null:100*(x/y-1), signed=x=>x==null?"—":(x>0?"+":"")+fmt(x)+"%";
+const range=vals=>[Math.min(...vals),Math.max(...vals)].map(x=>fmt(x)+"%").join(" – ");
+let view="micro",study="micro",chosen="";
+const wireViews={wire:"原单次读取配置",ratios:"两段式 · 独立复测",engine:"对齐 vLLM 参数",ucx1024:"线程池门槛 · 1,024",ucx224:"线程池门槛 · 224",ucx112:"线程池门槛 · 112"};
+function headline(){
+ let label,value,note;
+ if(study==="rsag"){
+  label="8–32 KiB · 单阶段比两阶段快的测点";
+  value=data.rsag.filter(v=>v["vs_push-auto_pct"]>0).length+" / "+data.rsag.length;
+  note="3 档尺寸 × 3 轮独立复测";
+ }else if(view==="micro"){
+  const primary=data[study].filter(x=>x.kib<=16);
+  label="2–16 KiB · 相对调优后 FlashInfer 的耗时降幅";
+  value=range(primary.map(x=>-x.delta_vs_best_pct));
+  note=(study==="serial"?"逐项 BF16":"成对 FP32")+" · 各尺寸取 5 轮配对中位数";
+ }else if(view==="wire"){
+  label="单笔 KV 传输 · 从准备到设备写回";
+  value=data[study][0].trials+" 次 / 组";
+  note="双机 UCX TCP · 不含服务排队";
+ }else{
+  const source=data[study].filter(v=>study!=="mixed"||v.n===$("cohort").value);
+  label=study==="mixed"?($("cohort").value==="chat"?"混合批次中的短对话":"混合批次的全部请求"):"本组所有后端的正式请求";
+  value=source.reduce((s,v)=>s+v.lat.length,0).toLocaleString("en-US")+" 条";
+  note=new Set(source.map(v=>v.arm)).size+" 个后端 × "+new Set(source.map(v=>v.r)).size+" 轮独立启动 · 不含预热";
+ }
+ set("heroLabel",label);set("hero",value);set("heroNote",note)
+}
+function select(id,label,values,choice){return '<label>'+label+'<select id="'+id+'">'+Object.entries(values).map(([k,t])=>'<option value="'+k+'" '+(k===choice?'selected':'')+'>'+t+'</option>').join('')+'</select></label>'}
+function input(id,label,value){return '<label>'+label+'<input id="'+id+'" type="number" min="0" step="any" value="'+value+'"></label>'}
+function summary(items){put("summary",items.map(([k,v,w])=>'<div><div class="small">'+k+'</div><div class="total">'+v+'</div><div class="small">'+w+'</div></div>').join(''))}
+function intro(title,note,file){set("title",title);set("method",note);$("csv").href="summary/"+file+".csv"}
+function color(x,less=true){return x==null||x===0?'':(x<0)===less?'good':'bad'}
+function meter(x,limit,less=true){
+ const d=x==null?0:Math.min(50,Math.abs(x)/limit*50),c=color(x,less);
+ return '<td class="diff"><span class="meter"><i class="'+(c==="bad"?'red':'')+'" style="width:'+d+'%;left:'+(x<0?50-d:50)+'%"></i></span><span class="val '+c+'">'+signed(x)+'</span></td>'
+}
+function table(columns,rows,details){
+ $("panel").dataset.kind=view;
+ put("panel",'<table><thead><tr>'+columns.map(t=>'<th>'+t+'</th>').join("")+'</tr></thead><tbody>'+rows.map(({id,key,body})=>'<tr><td><button class="cell" data-id="'+id+'">'+key+'</button></td>'+body+'</tr>').join("")+'</tbody></table>');
+ const items=[...$("panel").querySelectorAll("button")];
+ function show(btn){chosen=btn.dataset.id;items.forEach(x=>x.closest("tr").classList.toggle("current",x===btn)); put("explainer",details(chosen))}
+ items.forEach(b=>b.onclick=()=>show(b));show(items.find(b=>b.dataset.id===chosen)||items[0]);
+}
+function detail(label,content){return '<strong>'+label+'</strong>'+content.map(v=>'<span>'+v+'</span>').join("")}
+function micro(){
+ const ref=$("base").value, key=$("metric").value, main=key==="median", pct=main?"delta_vs_best_pct":"p95_delta_vs_best_pct", field=key+"_us";
+ const aligned=study==="serial",two=study==="rsag",variant=two?"rsag":aligned?"push-bf16":"push-auto";
+ const valuesBySize=two?data.rsag:aligned?data.serialRounds:data.rounds;
+ const sizes=[...new Set(valuesBySize.map(v=>v.kib))].sort((a,b)=>a-b);
+ const summaryRows=sizes.map(kib=>{
+  const x={kib};
+  const values=valuesBySize.filter(y=>y.kib===x.kib);
+  const changes=values.map(v=>ref==="best"?v[pct]:diff(v[variant+"_"+field],v[ref+"_"+field]));
+  return {kib:x.kib,values,changes,delta:med(changes),auto:med(values.map(v=>v[variant+"_"+field])),control:med(values.map(v=>v[ref+"_"+field]))};
+ });
+ const d=two?summaryRows:summaryRows.filter(x=>x.kib<=16),points=d.flatMap(x=>x.changes),wins=points.filter(x=>x<0).length;
+ const target=two?["32 KiB 配对变化",signed(d.at(-1).delta),"两阶段相对所选对照"]:["最大降幅",fmt(-Math.min(...d.map(x=>x.delta)))+"%","按尺寸取中位数"];
+ summary([["主测尺寸",d.length+" 档",two?"8、16、32 KiB":"2 至 16 KiB"],["更快的测点",wins+" / "+points.length,"尺寸 × 独立重启"],target]);
+ set("table-title","每次规约的均摊耗时");set("caption",two?"候选为 ReduceScatter + AllGather。红色表示两阶段更慢。":"选中消息大小查看逐轮差异。绿色表示改善，32 KiB 单列观察。");
+ const limit=Math.max(...summaryRows.map(x=>Math.abs(x.delta)),.01);
+ table(["消息","对照 · µs",(two?"RSAG":variant)+" · µs","配对变化","胜出轮次"],summaryRows.map(x=>({
+  id:String(x.kib),key:x.kib+" KiB",body:'<td>'+fmt(x.control,3)+'</td><td>'+fmt(x.auto,3)+'</td>'+meter(x.delta,limit)+'<td>'+x.changes.filter(y=>y<0).length+' / '+x.changes.length+'</td>'
+ })),id=>{const x=summaryRows.find(v=>String(v.kib)===id);return detail(id+" KiB · 相对所选对照",x.changes.map((v,i)=>"第 "+(i+1)+" 轮　"+signed(v)))});
+ set("note",(two?"逐尺寸搜索后固定 32 线程。每卡每次理论发送量从输入的 3 倍降到 1.5 倍，增加一次跨卡等待。":aligned?"这是独立的算术对照，按全局 rank 顺序逐次舍入至 BF16。服务主实验沿用成对 FP32 累加。":"")+"四个 rank 取最慢的 CUDA Event 时间。每轮 41 个随机交错的计时窗口，每窗口执行 128 次。FlashInfer 较快配置在每轮、每尺寸取重新调优与预选配置中位数更低的一组，P95 沿用同一组。各列独立取多轮中位数。");
+}
+const names={ttft:"TTFT P95",tpot:"TPOT P95",tps:"输出 token/s",slo:"达标请求/s"};
+function serve(){
+ const tp=view==="tp",k=$("metric").value,less=k==="ttft"||k==="tpot";
+ const mixed=study==="mixed",tuned=mixed||study==="pool";
+ const inputLabel=n=>mixed?(n==="chat"?"短对话":"全组"):n.toLocaleString("en-US");
+ const [ref,arm]=tuned?$("pair").value.split("/"):[$("base").value,$("arm").value];
+ const label=v=>tuned?{stock:"Fused 默认",fused:"Fused 224",tail:"tail 224"}[v]:v;
+ const t=+$("ttft").value,p=+$("tpot").value;
+ const passed=x=>x.lat.reduce((n,a)=>n+Number(!!a&&a[0]<=t&&a[1]<=p),0);
+ const score=x=>k==="slo"?passed(x)/x.seconds:x[k];
+ const total=sets=>sets.reduce((a,b)=>a.map((v,i)=>v+b[i]),[0,0,0]);
+ const evidence=([n,len,hash])=>n+" 对成功请求，输出长度不同 "+len+" 对，摘要不同 "+hash+" 对。";
+ const groups={};for(const x of data[study]){
+  if(x.arm!==ref&&x.arm!==arm)continue;
+  if(mixed&&x.n!==$("cohort").value)continue;
+  const i=x.n+"_"+x.load,o=groups[i]??={id:i,n:x.n,l:x.load,pairs:{}};
+  (o.pairs[x.r]??={})[x.arm]=x
+ }
+ const rows=Object.values(groups).sort((a,b)=>a.n-b.n||a.l-b.l);
+ for(const x of rows){
+  const both=Object.values(x.pairs);x.a=both.map(r=>score(r[arm]));x.b=both.map(r=>score(r[ref]));
+  x.match=total(both.map(r=>r[arm].responses[ref]));
+  x.a0=med(x.a);x.b0=med(x.b);x.count=both.reduce((n,r)=>n+r[arm].lat.length,0);
+  x.values=x.a.map((a,i)=>diff(a,x.b[i]));x.delta=med(x.values);x.absolute=med(x.a.map((a,i)=>a-x.b[i]));
+  x.wins=x.a.filter((a,i)=>less?a<x.b[i]:a>x.b[i]).length;
+ }
+ if(study==="pool"&&!groups[chosen])chosen=rows.filter(x=>x.n===1024)[1]?.id||"";
+ const values=rows.flatMap(x=>x.values);
+ const wins=rows.reduce((s,x)=>s+x.wins,0);
+ summary([["每个后端",rows.reduce((s,x)=>s+x.count,0)+" 条","正式请求"],["表现更好的测点",wins+" / "+values.length,"逐轮比较，平局不计"],["各轮都改善",rows.filter(x=>x.wins===x.a.length).length+" / "+rows.length,"按负载组合计数"]]);
+ set("table-title",names[k]+(less?" · ms":""));set("caption",(tp?"闭环并发":mixed?"到达率按整组计算":"开环到达率")+"，对照与候选分别取各轮中位数。"+evidence(total(rows.map(x=>x.match)))+" 点击首列查看各轮结果。");
+ const limit=Math.max(.01,...rows.map(x=>Math.abs(x.delta||0)));
+ table([mixed?"样本":"输入 token",tp?"并发":"请求/s",label(ref),label(arm),"配对变化","绝对差","胜出"],rows.map(x=>({id:x.id,key:inputLabel(x.n),body:
+  '<td>'+fmt(x.l,tp?0:2)+'</td><td>'+fmt(x.b0,3)+'</td><td>'+fmt(x.a0,3)+'</td>'+meter(x.delta,limit,less)+'<td>'+fmt(x.absolute,3)+'</td><td>'+x.wins+' / '+x.a.length+'</td>'
+ })),id=>{
+  const x=groups[id],cases=Object.values(x.pairs),count=v=>cases.reduce((s,c)=>s+passed(c[v]),0);
+  const sample=k==="slo"?" · 达标 "+count(ref)+" → "+count(arm)+" 条":"";
+  const title=inputLabel(x.n)+(mixed?" · ":" 输入 · ")+(tp?"并发 "+x.l:fmt(x.l)+" 请求/s")+" · 每组 "+x.count+" 条"+sample+" · 绝对差 "+fmt(x.absolute,3)+" · 胜出 "+x.wins+"/"+x.a.length+" 轮";
+  return detail(title,Object.keys(x.pairs).map((r,i)=>"第 "+r+" 轮　"+fmt(x.b[i],3)+" → "+fmt(x.a[i],3)+"　"+signed(x.values[i])))+'<div class="small outcome">'+evidence(x.match)+'</div>'
+ });
+ set("note","绿色表示改善，红色表示退化。配对变化和绝对差先在同轮计算，再取中位数。只要有一轮对照为 0，就省略该行百分比。达标吞吐用每条请求的 TTFT ≤ "+t+" ms 且 TPOT ≤ "+p+" ms 重算，分母包含最后一条请求完成前的时间。"+(tp?"主实验与长解码复测使用不同输入序列，分别统计。" : mixed?"混合组每批 40 条，其中 20 条短对话的输入与输出上限均为 128。短对话是全组子集，吞吐分母为完整批次的时间。两种 224 均指 UCX 线程池描述符门槛。": study==="pool"?"stock 是默认 Fused。另两组的 UCX 线程池门槛都是 224 个描述符。tail 在 1K 按 4 页分块，在 4K 和 8K 顺序分两段。": study==="tail"?"两段比例 7∶1。tail 在第一段完成后提交第二段，early-tail 连续提交，两段都完成后单独通知。": "4–7 轮是独立验证，≤28 MiB 或 >112 MiB 的请求使用整批传输。"));
+}
+function wire(){
+ const arm=$("arm").value;
+ const rows=data[study].filter(x=>{
+  if(arm==="serial")return x.mode==="pipeline"&&x.chunk_pages*8===x.pages*7;
+  if(arm==="fixed32")return x.mode==="pipeline"&&x.chunk_pages===32;
+  if(arm==="fixed64")return x.mode==="pipeline"&&x.chunk_pages===64;
+  return x.mode===arm
+ });
+ const limit=Math.max(.01,...rows.map(x=>Math.abs(x.total_delta_pct)));
+ const last=rows.at(-1);
+ summary([["最大传输量",last.mib+" MiB","每页 7 MiB"],["最大载荷的 READ 数",last.reads+" 次","完整 KV 页"],["最大载荷净差",fmt(last.total_mean_delta_us/1000)+" ms","同轮相对 Fused 的均差"]]);
+ set("table-title","从准备描述符到写回 GPU");set("caption","末次 READ 与后续写回相对 Fused 的配对均差可以相加。耗时单位为毫秒。");
+ table(["KV 载荷","READ 次数","末次 READ 差","写回尾段差","总差","中位数变化"],rows.map(x=>({id:String(x.pages),key:x.mib+" MiB",body:'<td>'+x.reads+'</td><td>'+fmt(x.last_read_mean_delta_us/1000,3)+'</td><td>'+fmt(x.tail_mean_delta_us/1000,3)+'</td><td>'+fmt(x.total_mean_delta_us/1000,3)+'</td>'+meter(x.total_delta_pct,limit)})),id=>{
+  const x=rows.find(o=>String(o.pages)===id);
+  const ref=data[study].find(o=>o.mode==="fused"&&o.pages===x.pages);
+  const pieces=x.reads===2&&x.pages!==x.chunk_pages*2?x.chunk_pages+" + "+(x.pages-x.chunk_pages)+" 页":x.chunk_pages+" 页/块";
+  const values=["中位数 "+fmt(ref.total_median_ms,2)+" → "+fmt(x.total_median_ms,2)+" ms","P95 "+fmt(ref.total_p95_ms,2)+" → "+fmt(x.total_p95_ms,2)+" ms","更快 "+x.wins+" / "+x.trials+" 次"];
+  values.push("末次 READ 差 "+fmt(x.last_read_mean_delta_us/1000,3)+" ms","写回尾段差 "+fmt(x.tail_mean_delta_us/1000,3)+" ms");
+  if(x.transfer_median_ms!=null)values.push(
+    "累计提交中位数 "+fmt(ref.transfer_median_ms)+" → "+fmt(x.transfer_median_ms)+" ms",
+    "读阶段扣除提交后 "+fmt(ref.outside_transfer_median_ms)+" → "+fmt(x.outside_transfer_median_ms)+" ms"
+  );
+  return detail(x.pages+" 页 · "+pieces+" · 窗口上限 "+x.window,values)
+ });
+ set("note","双机 UCX TCP，单笔传输。末次 READ 以主机轮询发现完成的时间为准。计时不含 Prefill 端准备数据、请求排队或解码。"+(study==="wire"||study==="ratios"?"这组沿用 P1 的 NIXL 参数。对齐 vLLM 的线程数和描述符后，部分结果反转。":"线程数为 4，使用与 vLLM 相同的分层描述符。每个门槛分别与该组的整批 Fused 对照。读阶段从首次提交到观察末次读取完成，扣除各次提交耗时后再取中位数。"));
+}
+function render(){headline();if(view==="micro")micro();else if(view==="wire")wire();else serve()}
+function setup(){
+ chosen="";
+ let controls="";
+ if(view==="micro"){
+  intro("单机四卡 · PCIe","独立重启通信组，重新调优 FlashInfer。",study==="rsag"?"tp-rsag-rounds":study==="serial"?"tp-serial":"tp-micro");
+  const refs=study==="rsag"?{"push-auto":"push-auto",fi:"FlashInfer 较快配置"}:{best:"FlashInfer 较快配置",flashinfer:"FlashInfer 每轮重新调优","fi-fixed":"FlashInfer 预选配置",push:"原 Push","push-grid":"只改网格"};
+  controls=select("study","实验",{micro:"成对 FP32 · 主实验",serial:"逐项 BF16 · 数值对照",rsag:"两阶段 · RSAG"},study)+select("base","对照",refs,study==="rsag"?"push-auto":"best")+select("metric","统计量",{median:"中位数",p95:"P95"},"median");
+ }else if(view==="wire"){
+  const choices=study==="wire"?{adaptive:"自适应分块",pipeline:"逐页流水","adaptive-window":"自适应分块与动态窗口"}:
+   study==="ratios"?{serial:"顺序 7∶1","early-tail":"并发 7∶1"}:{adaptive:"自适应分块",serial:"顺序 7∶1",fixed32:"固定 32 页",fixed64:"固定 64 页"};
+  const file={wire:"pd-network",ratios:"pd-tail",engine:"pd-engine"}[study]||"pd-ucx";
+  intro("双机 KV 传输 · 独立复测","固定与同组整批 Fused 对照，21 轮随机交错。点击载荷查看耗时分布。",file);
+  controls=select("study","实验",Object.fromEntries(Object.entries(wireViews).filter(([s])=>data[s].length)),study)+select("arm","传输模式",choices);
+ }else{
+  const tp=view==="tp",orig=study==="tp"||study==="pd";
+  const variants=tp?{tp:"64 输出 · 主实验",long:"256 输出 · 独立复测"}:{pd:"分块与窗口 · 第 1–3 轮",confirm:"选择性流水 · 第 4–7 轮",tail:"两段式 · 第 9–10 轮",pool:"线程池门槛 · 第 11–14 轮",mixed:"混合流量 · 第 11–14 轮"};
+  const baseline=tp?(orig?{flashinfer:"FlashInfer",push:"原 Push","push-grid":"只改网格"}:{flashinfer:"FlashInfer"}):(orig?{fused:"Fused",pipeline:"逐页流水"}:{fused:"Fused"});
+  const candidate=tp?{"push-auto":"push-auto"}:(orig?{adaptive:"adaptive","adaptive-window":"adaptive-window"}:study==="tail"?{tail:"tail","early-tail":"early-tail"}:{selective:"selective"});
+  intro(tp?"Dynamo + vLLM · TP4":"Dynamo + vLLM · 1P1D",tp?"FULL_DECODE_ONLY · 同轮相同请求，服务各自从头启动。":"开环重放 · 同轮使用相同的请求和到达时间。",study+"-paired");
+  const scope=study==="mixed"?select("cohort","统计范围",{all:"全部混合请求",chat:"仅短对话 128 / 128"}):"";
+  const thresholds=study==="pool"||study==="mixed";
+  const compare=thresholds?
+    select("pair","对照 → 候选",{"stock/fused":"Fused 默认 → Fused 224","fused/tail":"Fused 224 → tail 224","stock/tail":"Fused 默认 → tail 224"}):
+    select("base","对照",baseline)+select("arm","候选",candidate);
+  controls=select("study","实验",variants,study)+scope+compare+select("metric","指标",names,tp?"tps":thresholds?"ttft":"slo")+input("ttft","TTFT 上限 · ms",tp?100:500)+input("tpot","TPOT 上限 · ms",tp?10:15)+'<button class="action" id="reset">恢复默认</button>'
+ }
+ put("controls",controls);
+ for(const el of $("controls").querySelectorAll("select,input")){
+  if(el.id==="study"){el.onchange=()=>{study=el.value;setup()};continue}
+  if(el.tagName==="INPUT"){el.oninput=()=>{if(el.value!==""&&el.validity.valid){$("metric").value="slo";render()}}}
+  else el.onchange=render;
+ }
+ if($("reset"))$("reset").onclick=setup;render()
+}
+const tabs=[...document.querySelectorAll("nav button")];
+tabs.forEach((b,i)=>{b.onclick=()=>{view=b.dataset.view;study=view;tabs.forEach(x=>x.setAttribute("aria-selected",String(x===b)));setup()};b.onkeydown=e=>{if(["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();const next=tabs[(i+(e.key==="ArrowLeft"?tabs.length-1:1))%tabs.length];next.click();next.focus()}}});
+const anchor=location.hash.slice(1);
+const target={serial:"micro",rsag:"micro",long:"tp",confirm:"pd",tail:"pd",pool:"pd",mixed:"pd"}[anchor]||(Object.hasOwn(wireViews,anchor)?"wire":anchor);
+const initial=tabs.find(b=>b.dataset.view===target);
+if(initial){initial.click();if(anchor!==target&&data[anchor]?.length){study=anchor;setup()}}else setup();
+</script></body></html>

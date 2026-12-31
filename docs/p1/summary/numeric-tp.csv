@@ -1,0 +1,3 @@
+backend,ranks,checks_per_rank,elements_per_rank,mismatches_per_rank,different_vs_fp64_bf16,max_abs_vs_fp64,relative_l2,stress_collectives,stress_elements_per_rank,eager_blocks
+push,4,390,1562880,0,22,65534.5,0.0003997833658626224,1048576,6171918336,128
+hierarchical,4,390,1562880,0,3914,65534.5,0.00039978336586145053,1048576,6171918336,128

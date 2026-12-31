@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dynamo 自主路由下的 Agent KV · distributed-infer</title>
+<style>
+:root{--ink:#102923;--muted:#526962;--line:#d5dfdb;--accent:#006b54;--paper:#f4f7f5;--ochre:#b8692f;--gray:#81928d;--blue:#416a97}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1090px,94vw);margin:32px auto 64px}
+header{border-top:3px solid var(--accent);padding-top:12px}
+.row,.legend,.options,.eyebrow{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.row,.eyebrow{justify-content:space-between}
+.eyebrow{font:600 12px/1.5 ui-monospace,monospace;color:var(--accent);letter-spacing:.065em}
+h1{font-size:clamp(27px,3.4vw,40px);line-height:1.22;letter-spacing:-.02em;margin:20px 0 8px}
+h2{font-size:19px;line-height:1.46;margin:0}
+p{margin:6px 0}
+.muted,small,.legend,footer{color:var(--muted);font-size:13px}
+a{color:var(--accent);text-underline-offset:4px}
+.options{margin:22px 0 16px;gap:16px}
+select,button{font:inherit;font-size:14px;border-radius:8px;border:1px solid #b7c9bf;background:white;color:var(--ink);cursor:pointer;min-height:39px;padding:7px 12px;max-width:100%}
+select{min-width:0}button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:white}
+button:hover,select:hover{border-color:var(--accent)}
+:focus-visible{outline:3px solid #588cc5;outline-offset:3px}
+#cases{display:flex;gap:7px;flex-wrap:wrap}section{background:white;border:1px solid var(--line);border-radius:14px;padding:22px;margin:16px 0}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:18px 0}
+.metrics div{border-left:2px solid var(--line);padding:0 12px}.metrics b{display:block;font-size:clamp(19px,2.4vw,27px);line-height:1.4}
+.good,.good b{color:var(--accent)}.cost,.cost b{color:#984829}
+.gain{background:#f1f7f4;border-left:3px solid #67a992;padding:11px 15px;margin:8px 0 15px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;text-align:right;white-space:nowrap;width:100%;font-size:13px}
+td,th{padding:9px 12px;border-bottom:1px solid var(--line)}th{font-weight:500;color:var(--muted)}
+td:first-child,th:first-child{text-align:left;padding-left:0}td:last-child,th:last-child{padding-right:0}
+tr.agent td{font-weight:600;color:var(--accent)}
+.legend span:before{content:"";display:inline-block;background:var(--c);width:10px;height:10px;border-radius:2px;margin-right:6px}
+.bar{height:10px;display:flex;overflow:hidden;border-radius:3px;background:#e7eeea;margin:5px 0}
+.bar i{display:block;background:var(--c)}
+.profile{display:grid;grid-template-columns:135px 1fr 1fr;gap:28px;align-items:center;margin:16px 0}
+.profile strong{font-size:15px}.profile small{display:block}
+.subtitle{color:var(--muted)}.axis{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#detail{margin:10px 0}
+#mix input{display:block;accent-color:var(--accent);width:100%;margin:8px 0}
+#mix output{color:var(--accent);font-weight:650}
+#mix[hidden]{display:none}
+summary{cursor:pointer;color:var(--accent)}
+#mix .row strong{color:var(--accent)}
+#mix .axis{margin-bottom:14px}
+#mix p span{display:inline-block;margin-right:18px}
+
+footer p{margin-top:10px}
+@media(max-width:740px){main{margin-top:16px}.options{gap:9px;display:block}.options select{width:100%}#cases{margin-top:10px;display:grid;grid-template-columns:1fr 1fr}section{padding:16px}.metrics{grid-template-columns:1fr 1fr}.metrics div{padding:0 8px}.profile{grid-template-columns:1fr;gap:5px;padding:10px 0;border-top:1px solid var(--line);margin:0}.legend{gap:9px}.row{gap:7px}.gain{padding:10px}td,th{padding:8px}}
+</style></head>
+<body><main>
+<header>
+<div class="eyebrow"><span>distributed-infer / AGENT KV</span><span>Qwen3-8B · KVCR · DP2</span></div>
+<h1>让 Dynamo 自己选卡，能省多少时间？</h1>
+<p class="subtitle">首次请求、后台流量和工具返回都由 Dynamo 选卡。下方可以切换缓存容量与后台流量，核对每次请求的真实落点。</p>
+</header>
+<div class="options"><select id="study" aria-label="入口和缓存预算"></select><div id="cases" aria-label="竞争负载"></div></div>
+<section>
+<div class="row"><h2 id="title"></h2><small id="sample"></small></div>
+<p id="intro" class="muted"></p><p id="capacity" class="muted"></p>
+<div id="metrics" class="metrics" aria-live="polite"></div>
+<div class="gain"><p id="effect"></p><p id="taskEffect"></p></div>
+<div class="scroll"><table><thead><tr><th>处理方式</th><th>恢复首字均值</th><th>中位数</th><th>整条任务均值</th><th>其中控制耗时</th><th>换卡</th><th>补取对齐 / 严格确认</th><th>平均重算 token</th></tr></thead><tbody id="summary"></tbody></table></div>
+<p class="muted">恢复首字包含获取票据的时间。整条任务还含首次推理、等待、外部任务和提交。其中控制耗时包括开会话、两次申请票据和两次提交。均值按本场景全部成功任务计算。负的节省量表示变慢。</p>
+</section>
+<section>
+<div class="row"><h2>哪些环节改变了整条任务耗时？</h2><select id="base" aria-label="分段比较的基准"><option value="native">与直接请求比</option><option value="reserve">与仅保护组比</option></select></div>
+<div id="balance" class="metrics"></div>
+<p class="muted">正值表示节省，负值表示增加。前三项相加就是整条任务的节省量。返回时的取票已经算进首字，只计一次。</p>
+<details><summary>查看十段耗时和各自的节省量</summary>
+<div class="scroll"><table><thead><tr><th>时间段</th><th id="baseline">对照</th><th>完整组</th><th>节省量</th></tr></thead><tbody id="stages"></tbody></table></div>
+<p class="muted">同批并发的后台请求只计一次经过时间。与工具返回同时在途的后台请求不单独相加。各项是观测到的均值差，包含运行波动。</p></details>
+</section>
+<section>
+<div class="row"><h2>分开看副本选择与前缀复用</h2><div class="legend"><span style="--c:var(--blue)">GPU 命中</span><span style="--c:var(--accent)">外部命中</span><span style="--c:var(--ochre)">重算</span></div></div>
+<p class="muted">每行左图显示返回原卡的比例，右图按实际提示 token 数分解。外部命中也可能来自本机 CPU。</p>
+<div id="bars"></div>
+<details><summary>按实际落点和读取路径查看明细</summary>
+<div class="scroll"><table><thead><tr><th>处理方式</th><th>落点</th><th>读取路径</th><th>次数</th><th>首字均值</th><th>平均重算 token</th></tr></thead><tbody id="paths"></tbody></table></div>
+<p class="muted">同一任务在不同组可能落到不同副本。这个分组只解释观测到的现象，不能当成固定落点的因果比较。次级命中未必经过跨卡传输。</p></details>
+</section>
+<section id="mix" hidden>
+<div class="row"><h2>如果只有部分工具调用遇到这种负载</h2><label for="share"><span id="mixName"></span>占 <output id="fraction" for="share"></output></label></div>
+<input id="share" type="range" min="0" max="100" value="20" aria-label="当前负载的任务比例">
+<div class="axis"><span>全部无竞争</span><span>全部为当前负载</span></div>
+<p id="mixResult" aria-live="polite"></p>
+<p class="muted">拖动比例，用同一入口下无竞争和当前场景的实测均值加权。仅用于估算，比例由你指定。未模拟任务间相互影响。</p>
+</section>
+<section>
+<div class="row"><h2>同一条工具返回的三次回放</h2><select id="repeat" aria-label="选择具体任务"></select></div>
+<div class="scroll"><table id="detail"><thead><tr><th>处理方式</th><th>首轮 → 返回</th><th>源卡后台数</th><th>恢复首字</th><th>GPU / 外部 / 重算</th><th>原生 / 补取提示页</th><th>次级提升页</th><th>远端对齐 / 严格确认</th></tr></thead><tbody id="trace"></tbody></table></div>
+<p id="explain" class="muted"></p><p id="control" class="muted"></p><p id="alert" class="cost"></p>
+<div class="row"><small>对齐要求两端计数与实际读回一致、目标 GPU 零命中。严格确认还要求部分完成和失败计数均为零。</small><a id="csv" class="muted" href="#">逐任务 CSV</a></div>
+</section>
+<footer>
+<p>直接请求只走推理接口。仅保护组保留等待中的 CPU 前缀。完整组还会在 Dynamo 没有拉取提示时查询源端租约。三组都启用原生前缀缓存与 KVCR。</p>
+<p>每个副本的可用空间和分配到的后台流量都会影响结果。样本用于观察这些回放，不能当作线上流量比例。<a href="README.md">实验说明</a> · <a href="overview.csv">跨配置汇总</a> · <a href="../index.html">固定落点对照</a></p>
+</footer></main>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+"use strict";
+const el=x=>document.getElementById(x),runs=JSON.parse(el("data").textContent);
+const labels={native:"直接请求",reserve:"仅保护",agent:"完整 Agent KV"};
+const paths={gpu:"仅 GPU",gpu_and_primary:"GPU 与 CPU 主缓存",primary:"CPU 主缓存",peer_native:"原生跨卡读取",peer_native_flagged:"原生跨卡，计数告警",peer_lease_flagged:"租约补取，计数告警",peer_lease:"租约跨卡补取",secondary_unattributed:"含次级命中，来源待定",recompute:"全部重算"};
+const names={lagged:["晚 250 ms 返回","前两批共四条完成后再发最后两条长请求，工具结果在最后一批发出约 250 ms 后就绪。"],waves56:["持续 56 条","28 轮后台流量，每轮并发两条约 6,000 token 的长请求，全部完成后再等待工具返回。"],quiet:["无竞争","工具执行期间没有其他请求。"],serial3:["串行 3 条","工具执行期间插入三条长请求，Dynamo 决定它们分配到哪张卡。"],waves6:["分批 6 条","三轮后台请求，每轮两条并发。全部完成后再发工具结果。"],busy:["返回时仍忙","两轮各两条长请求完成后，工具结果与最后两条长请求一起发出。"]};
+const fmt=(n,d=1)=>n==null?"—":n.toLocaleString("zh-CN",{maximumFractionDigits:d});
+const num=x=>fmt(x)+" ms";
+const tone=x=>x>=0?"good":"cost";
+const study=()=>runs[el("study").value];
+let current="serial3";
+const arms=Object.keys(labels);
+const keys=Object.keys(runs).sort((a,b)=>Number(!!runs[a].blocks)-Number(!!runs[b].blocks)||Number(runs[a].proxy)-Number(runs[b].proxy)||runs[b].rounds-runs[a].rounds);
+el("study").replaceChildren(...keys.map(k=>{const t=runs[k];return new Option((t.proxy?"Mac · LiteLLM":"Linux · 直连")+" / "+(t.blocks?t.blocks+" GPU 块":"引擎自动分配")+(t.opportunistic?" / 额外探测":"")+" / "+t.rounds+" 轮",k)}));
+function choose(){
+ const d=study();
+ if(!d.cases.includes(current))current=d.cases[0];
+ el("cases").replaceChildren(...d.cases.map(c=>{const b=document.createElement("button");b.dataset.case=c;b.textContent=names[c][0];b.onclick=()=>{current=c;draw()};return b}));
+ draw();
+}
+function detail(){
+ const n=Number(el("repeat").value),data=study().rows.filter(r=>r.case===current&&r.repeat===n);
+ const cells=arms.map(arm=>{
+  const r=data.find(x=>x.arm===arm);
+  if(!r)return "<tr><td>"+labels[arm]+"</td><td colspan='7'>未完成</td></tr>";
+  return `<tr class="${arm}"><td>${labels[arm]}</td><td>DP${r.src} → DP${r.dst}</td><td>${r.source_jobs} / ${r.source_jobs+r.other_jobs}</td><td>${num(r.ms)}</td><td>${fmt(r.gpu)} / ${fmt(r.cpu)} / ${fmt(r.computed)}</td><td>${r.native_fetch} / ${r.lease_fetch}</td><td>${r.promoted}</td><td>${r.aligned_pages} / ${r.verified_pages}</td></tr>`
+ });
+ el("trace").innerHTML=cells.join("");
+ const a=data.find(r=>r.arm==="agent");
+ el("control").textContent=!a?"":`完整组控制耗时共 ${num(a.control_ms)}，包括开会话 ${num(a.open_ms)}、首轮取票 ${num(a.first_begin_ms)} 和提交 ${num(a.first_commit_ms)}、返回取票 ${num(a.begin_ms)} 和提交 ${num(a.commit_ms)}。`;
+ el("alert").textContent=data.filter(r=>r.counter_errors).map(r=>`${labels[r.arm]}在本轮出现 KVCR 部分完成或失败计数，提示 ${r.lease_fetch+r.native_fetch} 页，实际从次级缓存提升 ${r.promoted} 页。保留时延样本，不计入严格确认的远端交付。`).join(" ");
+ el("explain").textContent=!a?"完整组未完成本次任务。":a.lease_fetch&&a.verified_pages?"完整组根据源端租约补充拉取提示，双端传输计数对齐。":a.lease_fetch&&a.aligned_pages?"租约补取的传输页数和两端计数对齐，但出现了部分完成或失败计数。":a.lease_fetch?"完整组产生了补取提示，无法确认有对应的远端传输。":a.switched?"完整组自然换卡，本次由 Dynamo 的原有路径处理。":"完整组回到原卡，本次没有跨卡补取。";
+}
+function balance(){
+ const left=el("base").value,d=study();
+ const matches=x=>x.case===current&&x.baseline===left&&x.treatment==="agent";
+ const c=d.pairs.find(matches);
+ const titles={session_open:"开会话",first_begin:"首轮取票",first_http:"首轮模型请求全程",first_commit:"首轮提交",completed_batches:"已结束的后台请求批次",remaining_gap:"其余工具间隔与等待",return_ttft:"工具返回到首字，含取票",return_tail:"首字到流式结束",return_commit:"最终提交",client_other:"客户端其余操作"};
+ const sign=v=>(v>0.05?"+":"")+num(Math.abs(v)<0.05?0:v);
+ el("baseline").textContent=labels[left];
+ el("balance").innerHTML=[["恢复首字",c.mean_saved_ms],["首字外的控制调用",-c.outside_control_cost_ms],["其他环节合计",-c.other_cost_ms],["整条任务",c.task_saved_ms]].map(([k,v])=>`<div class="${tone(v)}"><small>${k}</small><b>${sign(v)}</b></div>`).join("");
+ el("stages").innerHTML=d.stages.filter(matches).map(e=>`<tr><td>${titles[e.segment]}</td><td>${num(e.off_ms)}</td><td>${num(e.on_ms)}</td><td class="${tone(e.saved_ms)}">${sign(e.saved_ms)}</td></tr>`).join("");
+}
+function estimate(){
+ const pairs=study().pairs.filter(r=>r.baseline==="native"&&r.treatment==="agent");
+ const active=pairs.find(p=>p.case===current),q=pairs.find(p=>p.case==="quiet");
+ el("mix").hidden=!q||current==="quiet";
+ if(el("mix").hidden)return;
+ const share=Number(el("share").value)/100;
+ el("fraction").textContent=fmt(share*100)+"%";
+ el("mixName").textContent=names[current][0]+" ";
+ const mean=k=>q[k]*(1-share)+active[k]*share;
+ const compare=(title,off,on)=>{
+   const saved=mean(off)-mean(on);
+   return `<span>${title} ${fmt(mean(off))} → ${num(mean(on))}　<b class="${tone(saved)}">${saved>=0?"省":"多用"} ${num(Math.abs(saved))}</b></span>`;
+ };
+ el("mixResult").innerHTML=compare("恢复首字","off_ms","on_ms")+compare("整条任务","off_task_ms","on_task_ms");
+}
+function draw(){
+ const d=study();
+ for(const b of el("cases").children)b.setAttribute("aria-pressed",String(current===b.dataset.case));
+ const stats=d.summary.filter(s=>s.case===current),p=d.pairs.find(r=>r.case===current&&r.baseline==="native"&&r.treatment==="agent"),f=d.pairs.find(r=>r.case===current&&r.baseline==="reserve"&&r.treatment==="agent");
+ const a=stats.find(s=>s.arm==="agent");
+ const warnings=d.rows.filter(r=>r.case===current&&r.counter_errors);
+ el("sample").textContent=`每组 ${d.rounds} 条任务 · ${p.pairs} 对成功返回`;
+ el("title").textContent=names[current][0]+" · 直接请求与完整 Agent KV";
+ el("intro").textContent=names[current][1]+(["busy","lagged"].includes(current)?`完整组中，${a.overlapping} 次工具返回与至少一条后台模型请求的时间重叠。`:"");
+ const cap=Array.from(new Set(d.capacity.map(c=>fmt(c.kv_tokens)))).join(" / ");
+ el("capacity").textContent=(cap?"每卡 GPU KV 容量 "+cap+" token。":"")+(d.opportunistic?"KVCR 允许额外探测。":"KVCR 只查询提示范围内的块。");
+ el("paths").innerHTML=d.pathways.filter(r=>r.case===current).sort((x,y)=>arms.indexOf(x.arm)-arms.indexOf(y.arm)).map(r=>`<tr><td>${labels[r.arm]}</td><td>${r.placement==="same"?"原卡":"换卡"}</td><td>${paths[r.path]}</td><td>${r.n}</td><td>${num(r.mean_ms)}</td><td>${fmt(r.computed,0)}</td></tr>`).join("");
+ if(warnings.length)el("capacity").textContent+=`本场景有 ${warnings.length} 条任务出现 KVCR 部分完成或失败计数。见第 ${[...new Set(warnings.map(r=>r.repeat))].sort((a,b)=>a-b).join("、")} 轮。`;
+ el("metrics").innerHTML=[["首字均值变化",(p.mean_reduction_pct>=0?"降低 ":"增加 ")+fmt(Math.abs(p.mean_reduction_pct))+"%",tone(p.mean_reduction_pct)],["完整组自然换卡",a.cross+" / "+a.n,""],["完整组补取页数对齐",a.aligned_lease+" / "+a.n,""],[p.off_task_ms>=p.on_task_ms?"整条任务平均节省":"整条任务平均多用",num(Math.abs(p.off_task_ms-p.on_task_ms)),tone(p.off_task_ms-p.on_task_ms)]].map(([k,v,c])=>`<div><small>${k}</small><b class="${c}">${v}</b></div>`).join("");
+ el("effect").textContent=`恢复首字均值 ${fmt(p.off_ms)} → ${num(p.on_ms)}，${p.faster} / ${p.pairs} 对更快。`+(p.low_ms===null?"":`平均节省量的 95% 配对重采样区间为 [${fmt(p.low_ms)}, ${fmt(p.high_ms)}] ms。`)+`相对仅保护组，完整组平均${f.mean_saved_ms>=0?"节省":"多用"} ${num(Math.abs(f.mean_saved_ms))}。`;
+ el("taskEffect").textContent=`整条任务 ${p.task_faster} / ${p.pairs} 对更快。`+(p.task_low_ms===null?"":`平均节省量的 95% 配对重采样区间为 [${fmt(p.task_low_ms)}, ${fmt(p.task_high_ms)}] ms。`)+(p.task_low_ms!==null&&p.task_low_ms<=0&&p.task_high_ms>=0?"区间跨过零，整条任务的增益尚不明确。":"");
+ el("summary").innerHTML=stats.map(s=>`<tr class="${s.arm}"><td>${labels[s.arm]}</td><td>${num(s.mean_ms)}</td><td>${num(s.median_ms)}</td><td>${num(s.task_ms)}</td><td>${num(s.control_ms)}</td><td>${s.cross} / ${s.n}</td><td>${s.aligned_lease} / ${s.verified_lease}</td><td>${fmt(s.computed,0)}</td></tr>`).join("");
+ el("bars").innerHTML=stats.map(s=>{
+ const total=s.gpu+s.external+s.computed;
+ return `<div class="profile"><strong>${labels[s.arm]}</strong><div><div class="bar"><i style="--c:var(--blue);width:${100*s.same/s.n}%"></i></div><div class="axis"><span>原卡 ${s.same}</span><span>换卡 ${s.cross}</span></div></div><div><div class="bar">${[s.gpu,s.external,s.computed].map((v,i)=>'<i style="--c:var(--'+['blue','accent','ochre'][i]+');width:'+100*v/total+'%"></i>').join("")}</div><div class="axis"><span>GPU ${fmt(s.gpu,0)}</span><span>外部 ${fmt(s.external,0)}</span><span>重算 ${fmt(s.computed,0)}</span></div></div></div>`
+ }).join("");
+ const n=Math.min(d.rounds,+el("repeat").value||1);
+ el("repeat").replaceChildren(...Array.from({length:d.rounds},(_,i)=>new Option("第 "+(i+1)+" 轮",i+1)));
+ el("repeat").value=String(n);
+ el("csv").href=encodeURIComponent(el("study").value)+"/episodes.csv";
+ detail();
+ balance();
+ estimate();
+}
+el("share").oninput=estimate;
+el("base").onchange=balance;
+el("study").onchange=choose;
+el("repeat").onchange=detail;
+choose();
+</script></body></html>

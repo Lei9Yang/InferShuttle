@@ -1,0 +1,30 @@
+{
+  "ssh_config": "~/.ssh/config",
+  "tp": {
+    "host": "my-tp-node",
+    "project": "/opt/p1/app",
+    "scratch": "/opt/p1/cache",
+    "model": "/data/models/Qwen3-0.6B",
+    "output": "/opt/p1/raw"
+  },
+  "prefill": {
+    "host": "my-prefill-node",
+    "ip": "192.0.2.10",
+    "device": "bond0",
+    "gpu": 0,
+    "project": "/opt/p1/app",
+    "scratch": "/opt/p1/cache",
+    "model": "/data/models/Qwen3-0.6B",
+    "output": "/opt/p1/raw"
+  },
+  "decode": {
+    "host": "my-decode-node",
+    "ip": "192.0.2.11",
+    "device": "bond0",
+    "gpu": 0,
+    "project": "/opt/p1/app",
+    "scratch": "/opt/p1/cache",
+    "model": "/data/models/Qwen3-0.6B",
+    "output": "/opt/p1/raw"
+  }
+}

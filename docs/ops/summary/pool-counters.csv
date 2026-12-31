@@ -1,0 +1,13 @@
+run,purpose,arm,tp,n,warm,failures,warm_errors,successes_incl_warm,tp_success,p_success,d_success,nixl_bytes,expected_incl_warm,exact_match,validated_all,custom_calls_per_rank,pynccl_min,flashinfer_min
+stock-fused-11,boundary,stock,,600,9,0,0,609,0,609,609,211260801024,211260801024,True,True,,,
+pool-fused-11,boundary,fused,,600,9,0,0,609,0,609,609,211260801024,211260801024,True,True,,,
+pool-tail-11,boundary,tail,,600,9,0,0,609,0,609,609,211260801024,211260801024,True,True,,,
+stock-fused-12,boundary,stock,,600,9,0,0,609,0,609,609,211260801024,211260801024,True,True,,,
+pool-fused-12,boundary,fused,,600,9,0,0,609,0,609,609,211260801024,211260801024,True,True,,,
+pool-tail-12,boundary,tail,,600,9,0,0,609,0,609,609,211260801024,211260801024,True,True,,,
+stock-fused-13,boundary,stock,,600,9,0,0,609,0,609,609,211260801024,211260801024,True,True,,,
+pool-fused-13,boundary,fused,,600,9,0,0,609,0,609,609,211260801024,211260801024,True,True,,,
+pool-tail-13,boundary,tail,,600,9,0,0,609,0,609,609,211260801024,211260801024,True,True,,,
+stock-fused-14,boundary,stock,,600,9,0,0,609,0,609,609,211260801024,211260801024,True,True,,,
+pool-fused-14,boundary,fused,,600,9,0,0,609,0,609,609,211260801024,211260801024,True,True,,,
+pool-tail-14,boundary,tail,,600,9,0,0,609,0,609,609,211260801024,211260801024,True,True,,,

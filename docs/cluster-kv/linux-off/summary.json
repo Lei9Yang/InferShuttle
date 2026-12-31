@@ -1,0 +1,25 @@
+{
+  "delivered_blocks": 8907,
+  "episodes": 108,
+  "handoffs": 48,
+  "kvcr_including_warmup": [
+    {
+      "errors": 0,
+      "remote_deliver": 4392,
+      "source_write": 4515
+    },
+    {
+      "errors": 0,
+      "remote_deliver": 4515,
+      "source_write": 4392
+    }
+  ],
+  "lease_fetch_pages": 0,
+  "lease_fetches": 0,
+  "measured_bridge_ids": 396,
+  "ok": 108,
+  "requests": 396,
+  "verified_remote_pages": 4428,
+  "verified_switches": 36,
+  "warmup_requests": 2
+}

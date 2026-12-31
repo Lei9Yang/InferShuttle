@@ -1,0 +1,284 @@
+{
+  "baseline": {
+    "actual_lengths": {
+      "1526/128": 120,
+      "56/16": 360
+    },
+    "all": {
+      "deployments": {
+        "cluster-a": 317,
+        "cluster-b": 163
+      },
+      "elapsed_ms": {
+        "p50": 356.76712542772293,
+        "p95": 2384.7584165632725,
+        "p99": 2550.6075834855437
+      },
+      "input_tokens": 203280,
+      "n": 480,
+      "output_tokens": 21120,
+      "ttft_ms": {
+        "p50": 111.78812477737665,
+        "p95": 226.58379189670086,
+        "p99": 281.32454212754965
+      }
+    },
+    "all_ranks_high": 0,
+    "attempted": 480,
+    "both_clusters_full": 0,
+    "callback_p95_ms": null,
+    "coverage": 0.9901856628988097,
+    "decisions": 0,
+    "duration_s": 72.3285,
+    "errors": {},
+    "failures": 0,
+    "fallback": 0,
+    "high_decisions": 0,
+    "high_fraction": 0.00952365418299263,
+    "joint_fraction": 0.0,
+    "launch_max_ms": 10.20267400595387,
+    "launch_p95_ms": 3.0280407500349327,
+    "limit_misses": 0,
+    "long": {
+      "deployments": {
+        "cluster-a": 77,
+        "cluster-b": 43
+      },
+      "elapsed_ms": {
+        "p50": 2254.3027084320784,
+        "p95": 2531.8032912909985,
+        "p99": 2606.166999787092
+      },
+      "input_tokens": 183120,
+      "n": 120,
+      "output_tokens": 15360,
+      "ttft_ms": {
+        "p50": 199.9299582093954,
+        "p95": 266.36112481355667,
+        "p99": 319.9992077425122
+      }
+    },
+    "long_estimate_p95_ms": null,
+    "max_longest_overlap_s": 0.0,
+    "max_wait": 1,
+    "min_longest_overlap_s": 0.0,
+    "one_cluster_full": 0,
+    "output_tokens_s": 292.0,
+    "partial": 0,
+    "peak_kv": 0.9407407407407408,
+    "penalized_ranks": 0,
+    "queued_fraction": 0.015051429410320874,
+    "requests_s": 6.636,
+    "route_p95_ms": 0.2911249175667763,
+    "scrape_errors": 0,
+    "short": {
+      "deployments": {
+        "cluster-a": 240,
+        "cluster-b": 120
+      },
+      "elapsed_ms": {
+        "p50": 342.33908262103796,
+        "p95": 452.1383745595813,
+        "p99": 533.269333653152
+      },
+      "input_tokens": 20160,
+      "n": 360,
+      "output_tokens": 5760,
+      "ttft_ms": {
+        "p50": 102.54079196602106,
+        "p95": 167.15833265334368,
+        "p99": 228.3629598096013
+      }
+    },
+    "short_estimate_p95_ms": null,
+    "timeouts": 0
+  },
+  "load-aware": {
+    "actual_lengths": {
+      "1526/128": 120,
+      "56/16": 360
+    },
+    "all": {
+      "deployments": {
+        "cluster-a": 319,
+        "cluster-b": 161
+      },
+      "elapsed_ms": {
+        "p50": 352.4922924116254,
+        "p95": 2295.194332487881,
+        "p99": 2427.9397912323475
+      },
+      "input_tokens": 203280,
+      "n": 480,
+      "output_tokens": 21120,
+      "ttft_ms": {
+        "p50": 111.48291639983654,
+        "p95": 225.16649961471558,
+        "p99": 287.3997502028942
+      }
+    },
+    "all_ranks_high": 0,
+    "attempted": 480,
+    "both_clusters_full": 0,
+    "callback_p95_ms": 0.089,
+    "coverage": 0.9890088560798783,
+    "decisions": 480,
+    "duration_s": 72.32609,
+    "errors": {},
+    "failures": 0,
+    "fallback": 0,
+    "high_decisions": 0,
+    "high_fraction": 0.0,
+    "joint_fraction": 0.0,
+    "launch_max_ms": 9.875221048808669,
+    "launch_p95_ms": 3.0095849607507663,
+    "limit_misses": 0,
+    "long": {
+      "deployments": {
+        "cluster-a": 77,
+        "cluster-b": 43
+      },
+      "elapsed_ms": {
+        "p50": 2219.612875021994,
+        "p95": 2408.6969178169966,
+        "p99": 2468.723500147462
+      },
+      "input_tokens": 183120,
+      "n": 120,
+      "output_tokens": 15360,
+      "ttft_ms": {
+        "p50": 195.2963750809431,
+        "p95": 243.70895884931087,
+        "p99": 270.44262550771236
+      }
+    },
+    "long_estimate_p95_ms": null,
+    "max_longest_overlap_s": 0.0,
+    "max_wait": 1,
+    "min_longest_overlap_s": 0.0,
+    "one_cluster_full": 0,
+    "output_tokens_s": 292.01,
+    "partial": 0,
+    "peak_kv": 0.7703703703703704,
+    "penalized_ranks": 0,
+    "queued_fraction": 0.012908005927275453,
+    "requests_s": 6.637,
+    "route_p95_ms": 0.36512501537799835,
+    "scrape_errors": 0,
+    "short": {
+      "deployments": {
+        "cluster-a": 242,
+        "cluster-b": 118
+      },
+      "elapsed_ms": {
+        "p50": 341.55287500470877,
+        "p95": 457.2892505675554,
+        "p99": 514.9087505415082
+      },
+      "input_tokens": 20160,
+      "n": 360,
+      "output_tokens": 5760,
+      "ttft_ms": {
+        "p50": 104.51362561434507,
+        "p95": 174.25366677343845,
+        "p99": 287.3997502028942
+      }
+    },
+    "short_estimate_p95_ms": null,
+    "timeouts": 0
+  },
+  "token-aware": {
+    "actual_lengths": {
+      "1526/128": 120,
+      "56/16": 360
+    },
+    "all": {
+      "deployments": {
+        "cluster-a": 322,
+        "cluster-b": 158
+      },
+      "elapsed_ms": {
+        "p50": 356.6226661205292,
+        "p95": 2304.932584054768,
+        "p99": 2405.3675821051
+      },
+      "input_tokens": 203280,
+      "n": 480,
+      "output_tokens": 21120,
+      "ttft_ms": {
+        "p50": 110.11041700839996,
+        "p95": 219.0955001860857,
+        "p99": 272.1169162541628
+      }
+    },
+    "all_ranks_high": 0,
+    "attempted": 480,
+    "both_clusters_full": 0,
+    "callback_p95_ms": 1.535,
+    "coverage": 0.9936562809878062,
+    "decisions": 480,
+    "duration_s": 72.24903,
+    "errors": {},
+    "failures": 0,
+    "fallback": 0,
+    "high_decisions": 0,
+    "high_fraction": 0.0,
+    "joint_fraction": 0.0,
+    "launch_max_ms": 9.162370026540856,
+    "launch_p95_ms": 2.9101770015946826,
+    "limit_misses": 0,
+    "long": {
+      "deployments": {
+        "cluster-a": 81,
+        "cluster-b": 39
+      },
+      "elapsed_ms": {
+        "p50": 2231.086458079517,
+        "p95": 2399.93083383888,
+        "p99": 2462.405792437494
+      },
+      "input_tokens": 183120,
+      "n": 120,
+      "output_tokens": 15360,
+      "ttft_ms": {
+        "p50": 198.9120002835989,
+        "p95": 263.80291674286127,
+        "p99": 274.9985409900546
+      }
+    },
+    "long_estimate_p95_ms": 1.464,
+    "max_longest_overlap_s": 0.0,
+    "max_wait": 1,
+    "min_longest_overlap_s": 0.0,
+    "one_cluster_full": 0,
+    "output_tokens_s": 292.32,
+    "partial": 0,
+    "peak_kv": 0.7481481481481482,
+    "penalized_ranks": 0,
+    "queued_fraction": 0.011078327339685853,
+    "requests_s": 6.644,
+    "route_p95_ms": 1.798250712454319,
+    "scrape_errors": 0,
+    "short": {
+      "deployments": {
+        "cluster-a": 241,
+        "cluster-b": 119
+      },
+      "elapsed_ms": {
+        "p50": 340.961541980505,
+        "p95": 447.0614166930318,
+        "p99": 486.49983294308186
+      },
+      "input_tokens": 20160,
+      "n": 360,
+      "output_tokens": 5760,
+      "ttft_ms": {
+        "p50": 102.38529276102781,
+        "p95": 147.17570785433054,
+        "p99": 219.7839580476284
+      }
+    },
+    "short_estimate_p95_ms": 0.139,
+    "timeouts": 0
+  }
+}

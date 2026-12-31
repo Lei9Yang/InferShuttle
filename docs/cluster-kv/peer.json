@@ -1,0 +1,64 @@
+{
+  "test": "native-host-to-host",
+  "processes": 2,
+  "pages_per_direction": 4,
+  "bytes_per_page": 4096,
+  "match": true,
+  "transfers": [
+    {
+      "src": 0,
+      "dst": 1,
+      "source_sha256": "637e6ec061bfd43b8f61f2d9bf5df98f7ae59e0bcf2a0465f1b3d3324052f4a6",
+      "target_sha256": "637e6ec061bfd43b8f61f2d9bf5df98f7ae59e0bcf2a0465f1b3d3324052f4a6",
+      "states": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "lease_fetch": 0,
+      "resident": 4,
+      "usable": 4,
+      "fetch": 4,
+      "promoted": 4,
+      "loaded": 4
+    },
+    {
+      "src": 1,
+      "dst": 0,
+      "source_sha256": "100f5ee0835ffc4db065e6a0ad556bfac77fe6841dbb3797aa9d57add7456e3b",
+      "target_sha256": "100f5ee0835ffc4db065e6a0ad556bfac77fe6841dbb3797aa9d57add7456e3b",
+      "states": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "lease_fetch": 4,
+      "resident": 4,
+      "usable": 4,
+      "fetch": 4,
+      "promoted": 4,
+      "loaded": 4
+    }
+  ],
+  "model": false,
+  "router": false,
+  "device": "cpu"
+}

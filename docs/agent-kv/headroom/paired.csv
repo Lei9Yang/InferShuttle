@@ -1,0 +1,8 @@
+profile,case,backend,mode,reference,n,changed_outputs,changed_answers,return_ttft_ms_wins,return_ttft_ms_paired_median_pct,return_ttft_ms_p95_pct,episode_ms_wins,episode_ms_paired_median_pct,episode_ms_p95_pct
+136_blocks,pressure,gpu,plain,gpu-plain,24,0,0,24,-95.566619,-95.434307,24,-21.465826,-21.447886
+136_blocks,pressure,native,plain,native-plain,24,0,0,24,-95.135296,-94.967015,24,-19.818141,-19.819182
+4096_blocks_gpu_only,pressure,native,plain,gpu-plain,24,0,0,12,0.101142,1.319001,0,0.407289,0.295634
+136_blocks,pressure,native,lease,native-lease,24,0,0,24,-73.298367,-72.501482,24,-3.385575,-3.318789
+4096_blocks_gpu_only,pressure,native,lease,gpu-plain,24,0,0,11,0.713946,0.888944,0,0.386736,0.275713
+136_blocks,pressure,native,reserve,native-reserve,24,0,0,24,-40.871236,-40.889395,24,-0.927861,-0.957848
+4096_blocks_gpu_only,pressure,native,reserve,gpu-plain,24,0,0,11,0.604123,3.126913,0,0.358749,0.293654

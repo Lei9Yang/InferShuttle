@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>分布式推理 · 六卡联测与 PD 分离</title>
+<style>
+:root{font-family:Inter,-apple-system,"PingFang SC","Noto Sans CJK SC",sans-serif;color:#162f46;background:#eff4f6;font-variant-numeric:tabular-nums;--slate:#51677b;--rule:#dbe5e9;--green:#006b5a}
+*{box-sizing:border-box}body{margin:0;border-top:5px solid #008576}main{margin:auto;width:min(1260px,94vw);padding:32px 0 65px}
+a{color:#006f62;text-underline-offset:4px}header{display:flex;justify-content:space-between;gap:18px;align-items:center;flex-wrap:wrap}
+.brand{font-size:12px;letter-spacing:.13em;font-weight:720;color:var(--green)}.muted,aside,p{color:var(--slate);line-height:1.7}nav{display:flex;gap:18px;font-size:14px}
+h1{font-size:clamp(25px,3.3vw,40px);margin:28px 0 10px;line-height:1.3;letter-spacing:-.015em}h2{font-size:21px;margin:4px 0 8px}p{font-size:15px;margin:8px 0}
+.tabs{border-bottom:1px solid #cad7df;display:flex;gap:24px;margin-top:26px;overflow-x:auto}
+button,select,input{font:inherit;cursor:pointer;background:white;color:inherit}
+button{border:none;font-weight:600}.tabs button{padding:14px 3px;border-bottom:3px solid transparent;background:transparent;white-space:nowrap;color:var(--slate)}
+.tabs .active{color:var(--green);border-color:#008576}
+:focus-visible{outline:3px solid #55b7aa;outline-offset:3px}
+.controls{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;margin:21px 0}
+label{font-size:13px;font-weight:530;color:var(--slate);display:flex;flex-direction:column;gap:7px}
+select,input,.soft{padding:10px 12px;border:1px solid #c9d7de;border-radius:7px;color:#163249;font-size:14px;min-height:41px;min-width:104px}
+input{width:107px;cursor:text}.soft{color:var(--green);border-color:#b7d6cf;background:#f5fbfa}
+.pane{background:white;border:1px solid var(--rule);border-radius:16px;padding:24px 30px;box-shadow:0 3px 10px #15426504}
+.chart-header{display:flex;align-items:baseline;justify-content:space-between;gap:18px;flex-wrap:wrap}.meta{color:var(--slate);font-size:13px}.chart{margin:24px 0 18px}
+.row,.axis{display:grid;grid-template-columns:235px 1fr 110px;gap:16px;align-items:center;margin:13px 0}.name{font-weight:570;font-size:15px}.measure{font-size:15px;font-weight:670;text-align:right}
+.track{position:relative;background:#f1f5f6;height:28px;border-radius:5px;overflow:visible}.bar{background:#537797;height:100%;border-radius:5px;min-width:0}
+.spread{height:2px;background:#163047;position:absolute;top:13px}.spread:before,.spread:after{content:"";position:absolute;background:#163047;height:12px;width:2px;top:-5px}.spread:before{left:0}.spread:after{right:0}
+.mark{height:13px;width:13px;position:absolute;border-radius:100%;background:white;border:3px solid #17364c;top:7.5px;margin-left:-6.5px}
+.ticks{display:flex;justify-content:space-between;font-size:12px;color:var(--slate)}
+.best .name,.best .measure{color:var(--green)}.best .bar{background:#159782}
+.note{font-size:13px;padding:13px 16px;border-left:3px solid #65afa3;background:#f3f8f8;color:#435f6e;line-height:1.7}
+.scroll{overflow:auto;margin:16px 0 8px}table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap}th,td{border-bottom:1px solid var(--rule);padding:13px 10px;text-align:right}th{font-size:13px;color:var(--slate);font-weight:550}th:first-child,td:first-child{text-align:left;padding-left:2px}tr:last-child td{border:none}
+td:first-child{font-weight:530}tbody tr:hover{background:#f3f8fa}aside{font-size:13px;margin:12px 0}
+details{border:1px solid var(--rule);background:white;border-radius:12px;margin:12px 0}summary{font-size:17px;font-weight:580;padding:17px 22px;cursor:pointer}details svg{display:block;width:100%;height:auto}details .art{margin:0 20px 20px;border-radius:10px;overflow:hidden}
+.section{margin:33px 0 17px}footer{font-size:13px;color:var(--slate);padding:16px 0;line-height:1.8}
+[hidden]{display:none!important}
+@media(max-width:800px){.pane{padding:18px 15px}.controls{gap:10px}.row,.axis{grid-template-columns:1fr 88px;gap:5px 13px}.row .name{grid-column:1/2;grid-row:1}.track{grid-column:1/3;grid-row:2}.axis .ticks{grid-column:1/3}.axis span:empty{display:none}.name,.measure{font-size:14px}.tabs{gap:16px}details .art{overflow:auto}details svg{min-width:860px}.brand{line-height:1.6}main{width:93vw}}
+</style>
+</head><body><main>
+<header><div class="brand">DISTRIBUTED INFER　/　P1　·　RTX PRO 5000</div><nav><a href="README.md">实验结论</a><a href="method.md">测量协议</a><a href="reproduce.md">复现方法</a><a href="data.md">数据索引</a></nav></header>
+<h1>多卡推理中的通信和请求调度</h1>
+<p id="intro"></p>
+<div class="tabs" aria-label="实验阶段">
+<button data-phase="joint" class="active">六卡闭环联测</button>
+<button data-phase="boundary">双机 PD 收益边界</button>
+<button data-phase="controls">双机单并发与重放</button>
+<button data-phase="confirm">六卡开环复验</button>
+<button data-phase="recheck">六卡长输出补测</button>
+<button data-phase="crossover">六卡同输入对照</button>
+</div>
+<div class="controls">
+<label>工作负载<select id="shape"></select></label>
+<label id="rateBox">到达速率<select id="rate"></select></label>
+<label id="dimensionBox">比较对象<select id="dimension"></select></label>
+<label id="policyBox">固定路由策略<select id="policy"></select></label>
+<label id="pairBox">固定通信后端<select id="pair"></select></label>
+<label>比较指标<select id="metric">
+<option value="goodput">达标吞吐 · 请求/s</option><option value="out_tok_s">输出吞吐 · token/s</option><option value="attain">达标率 · %</option><option value="ttft_p50_ms">首字 P50 · ms</option><option value="ttft_p95_ms">首字 P95 · ms</option><option value="tpot_p95_ms">TPOT P95 · ms</option><option value="e2e_p95_ms">端到端 P95 · ms</option><option value="gap_p95_ms">第二事件间隔 P95 · ms</option><option value="max_gap_p95_ms">最大停顿 P95 · ms</option>
+</select></label>
+<label>TTFT 上限 / ms<input id="first" type="number" value="500" min="0" max="9999999" step="50"></label>
+<label>TPOT 上限 / ms<input id="next" type="number" value="15" min="0" max="999999" step="1"></label>
+<label>停顿上限 / ms<input id="pause" type="number" value="" placeholder="不限" min="0" max="9999999" step="10"></label>
+<button id="reset" class="soft">恢复门槛</button>
+</div>
+<div class="pane" aria-live="polite">
+<div class="chart-header"><h2 id="title"></h2><div class="meta" id="meta"></div></div>
+<p id="caption"></p>
+<div class="chart" id="chart"></div>
+<div class="note" id="note"></div>
+<div class="scroll"><table><thead><tr>
+<th>配置</th><th>成功 / 发出</th><th>输出 token/s</th><th>达标请求/s</th><th>达标 %</th><th>首字 P95</th><th>TPOT P95</th><th>首字 P99</th><th>最大停顿 P95</th><th id="share">PD 占比</th><th>平均输出长度</th><th>未到上限</th>
+</tr></thead><tbody id="table"></tbody></table></div>
+<aside>时间单位为毫秒。每行先按轮计算，再取三轮中位数。同输入对照每轮合并三个窗口并累加窗口用时，其他实验每轮使用独立部署中的一个窗口。成功数和分流比例按实际请求合计。平均输出长度为三轮成功请求的平均生成 token 数，未到上限为实际短于上限的请求总数。最大停顿取每条流首个内容事件之后相邻内容事件的最长间隔。<a id="export" download="comparison.csv">导出当前对比 CSV</a>　·　<a id="source" href="summary/joint-runs.csv">查看原始逐轮 CSV</a></aside>
+</div>
+<h2 class="section">更多图表与采样结果</h2>
+@@FIGURES@@
+<footer>从打包的请求时间戳重算门槛。每个图表都可以离线使用，链接到详细文件时请保留完整目录。可在 <a href="raw/">原始记录</a> 中核对每个请求，也可查看 <a href="profiling.md">分析器和精度方法</a>。<br>无损配置与 INT8 需要分开判断。端到端数字仅适用于这套模型、卡型、PCIe 和网络条件。</footer>
+</main>
+<script id="data" type="application/json">@@DATA@@</script>
+<script>
+"use strict";
+const db=JSON.parse(document.getElementById('data').textContent);
+const el=id=>document.getElementById(id);
+const labels={ref:"NCCL + 原生",push:"Push + 原生",fused:"NCCL + Fused",both:"Push + Fused",fi:"FlashInfer + 原生","fi-fused":"FlashInfer + Fused"};
+const arms={dp2:"双副本 DP2",native:"原生 NIXL",fused:"Fused",pipeline:"Pipeline","int8-bulk":"INT8 整批",int8:"INT8 流水"};
+const policyName={baseline:"Baseline","load-aware":"Load-Aware","token-aware":"Token-Aware"};
+const shapes={C4:"并发 4",C16:"并发 16",chat:"短交互 · 128 / 128",generation:"长输出 · 128 / 1024",qa:"问答 · 1024 / 256",rag:"检索 · 4096 / 128",document:"文档 · 8192 / 512",mixed:"混合长度"};
+const controlShapes={chat:"单并发 · 128 / 128",qa:"单并发 · 1024 / 128",rag:"单并发 · 4096 / 128",document:"单并发 · 8192 / 128",generation:"重放 · 128 / 384",mixed:"重放 · 混合长度"};
+const isDual=p=>p==="boundary"||p==="controls";
+const onlyPolicy=p=>p==="recheck"||p==="crossover";
+const seq=["chat","generation","qa","rag","document","mixed","C4","C16"];
+const sentences={joint:"同一组 TP4 和 1P1D 共同提供服务，轮换三种路由策略。每批 96 条请求，短输入与长输入之比为 3∶1。",boundary:"两台单卡机分别运行双副本或 1P1D。按双副本校准结果设置相同的到达率，直接访问 Dynamo。",controls:"四种单并发输入的输出上限统一为 128。长输出和混合重放沿用原输入和时序，只把 1,024 的输出上限改为 384。",confirm:"按双机实验预先选出的绝对到达率，经 Mac 网关访问六张 GPU。请求前缀和突发到达序列已更换。",recheck:"固定 NCCL 和原生 NIXL，沿用开环复验长输出点的输入与计划到达时间。把输出上限从 1,024 改为 384，观察生成量对策略比较的影响。",crossover:"固定 NCCL 和原生 NIXL，保持开环复验的输出上限。每轮使用原有参考组和两次新部署，轮换路由策略，使每种策略都处理相同的 288 条输入和计划时序。原参考组只计入总请求数一次。"};
+let phase="joint";
+const med=xs=>{const x=[...xs].sort((a,b)=>a-b);return (x[(x.length-1)>>1]+x[x.length>>1])/2};
+const fmt=(v,n=2)=>v==null?"—":v.toLocaleString("zh-CN",{minimumFractionDigits:n,maximumFractionDigits:n});
+function options(id,items,def){
+ const s=el(id);s.replaceChildren();
+ for(const [v,label] of items){const o=document.createElement('option');o.value=v;o.textContent=label;s.append(o)}
+ if([...s.options].some(o=>o.value===String(def)))s.value=String(def);
+}
+function init(p){
+ phase=p;
+ for(const tab of document.querySelectorAll("[data-phase]")){
+  const on=tab.dataset.phase===phase;tab.classList.toggle('active',on);tab.setAttribute("aria-pressed",String(on))
+ }
+ el("intro").textContent=sentences[p];
+ el("rateBox").hidden=!isDual(p);el("share").hidden=isDual(p);
+ const names=p==="controls"?controlShapes:p==="recheck"?{generation:"重放 · 128 / 384"}:shapes;
+ const selected=el("shape").value;
+ const fallback=p==="joint"?"C16":p==="controls"?"document":"mixed";
+ options("shape",seq.filter(v=>db[p].some(r=>r.case===v)).map(v=>[v,names[v]]),db[p].some(r=>r.case===selected)?selected:fallback);
+ options("policy",Object.entries(policyName).filter(([v])=>db[p].some(r=>r.strategy===v)),"token-aware");
+ options("pair",Object.entries(labels).filter(([v])=>db[p].some(r=>r.pair===v)),"ref");
+ el("pair").disabled=el("pair").options.length===1;
+ el("shape").disabled=el("shape").options.length===1;
+ setRate();
+}
+function setRate(){
+ if(isDual(phase)){
+  const choices=db[phase].filter(x=>x.case===el("shape").value&&x.arm==="dp2"&&x.round===1).sort((a,b)=>a.level-b.level);
+  const prior=el("rate").value;
+  options("rate",choices.map(x=>[String(x.level),x.level==null?"串行 · 并发 1":Math.round(x.level*100)+"% · "+fmt(x.rate)+" 请求/s"]),prior&&prior!=="null"?prior:"0.85");
+  el("rate").disabled=choices.length===1;
+ }
+ render()
+}
+function summary(rows,first,next,pause){
+ const points=rows.map(r=>{
+  let n=0;
+  for(let k=0;k<r.limits.length;k+=2){if(r.limits[k]<=first&&r.limits[k+1]<=next&&r.gaps[k/2]<=pause)n++}
+  return {...r,goodput:n/r.seconds,attain:100*n/r.n};
+ });
+ const sums=k=>points.reduce((s,r)=>s+r[k],0);
+ return {n:sums("n"),ok:sums("ok"),short:sums("short_outputs"),length:sums("generated_tokens")/sums("ok"),share:100*sums("routed_pd")/sums("ok"),rounds:points.length,
+  val:k=>med(points.map(r=>r[k])),min:k=>Math.min(...points.map(r=>r[k])),max:k=>Math.max(...points.map(r=>r[k]))}
+}
+function exportComparison(list,data,isPD,byPolicy,key){
+ const rows=[["phase","case","rate","strategy","pair","arm","ttft_max_ms","tpot_max_ms","pause_max_ms","sort_metric","rounds","attempts","ok","short_outputs","mean_output","pd_pct","out_tok_s","goodput","attain_pct","ttft_p50_ms","ttft_p95_ms","ttft_p99_ms","tpot_p95_ms","gap_p95_ms","max_gap_p95_ms","e2e_p95_ms","metric_min","metric_median","metric_max"]];
+ const header=list[0], threshold=id=>Math.max(0,+el(id).value);
+ for(const r of data){
+  const strategy=isPD?"":byPolicy?r.tag:header.strategy,pair=isPD?"":byPolicy?header.pair:r.tag;
+  rows.push([phase,header.case,header.rate,strategy,pair,isPD?r.tag:"",threshold("first"),threshold("next"),el("pause").value===""?"":threshold("pause"),key,r.rounds,r.n,r.ok,r.short,r.length,isPD?"":r.share,
+   ...["out_tok_s","goodput","attain","ttft_p50_ms","ttft_p95_ms","ttft_p99_ms","tpot_p95_ms","gap_p95_ms","max_gap_p95_ms","e2e_p95_ms"].map(k=>r.val(k)),r.min(key),r.val(key),r.max(key)]);
+ }
+ const csv=rows.map(r=>r.join(",")).join("\r\n")+"\r\n";
+ el("export").href="data:text/csv;charset=utf-8,"+encodeURIComponent(csv);
+ el("export").download=phase+"-"+header.case+"-"+key+".csv";
+}
+function render(){
+ const isPD=isDual(phase), key=el("metric").value, lower=key.endsWith("_ms");
+ const byPolicy=!isPD&&(onlyPolicy(phase)||el("dimension").value==="strategies");
+ el("dimensionBox").hidden=isPD||onlyPolicy(phase);
+ el("policyBox").hidden=isPD||byPolicy;
+ el("pairBox").hidden=!byPolicy;
+ const list=db[phase].filter(row=>row.case===el("shape").value&&(isPD?String(row.level)===el("rate").value:byPolicy?row.pair===el("pair").value:row.strategy===el("policy").value));
+ const data=Object.entries(isPD?arms:byPolicy?policyName:labels).flatMap(([tag,name])=>{
+  const rows=list.filter(row=>(isPD?row.arm:byPolicy?row.strategy:row.pair)===tag);
+  if(!rows.length)return [];
+  return [{tag,name,...summary(rows,Math.max(0,+el("first").value),Math.max(0,+el("next").value),el("pause").value===""?Infinity:Math.max(0,+el("pause").value))}]
+ });
+ const ordered=data.slice().sort((a,b)=>(lower?1:-1)*(a.val(key)-b.val(key)));
+ if(!ordered.length)return;
+ exportComparison(list,ordered,isPD,byPolicy,key);
+ const win=ordered[0].val(key);
+ const cap=key==="attain"?100:Math.max(.01,...ordered.map(r=>r.max(key)))*1.02;
+ const measure=el("metric").selectedOptions[0].textContent;
+ const count=data.reduce((s,r)=>s+r.n,0);
+ el("source").href="summary/"+phase+"-runs.csv";
+ el("title").textContent=measure;
+ el("meta").textContent=count.toLocaleString("zh-CN")+" 条请求　·　"+data[0].rounds+" 轮　·　越"+(lower?"低":"高")+"越好";
+ const rate=list[0].rate;
+ el("caption").textContent=(rate?fmt(rate)+" 请求/s　·　":"")+"条长和圆点为中位数，横线覆盖最小至最大值。绿色表示当前指标的最优中位数。";
+ el("chart").innerHTML=ordered.map(r=>{
+  const v=r.val(key),a=r.min(key),b=r.max(key),pc=z=>(100*z/cap).toFixed(4);
+  return '<div class="row '+(v===win?"best":"")+'"><div class="name">'+r.name+'</div><div class="track" title="'+fmt(a)+' – '+fmt(b)+'"><div class="bar" style="width:'+pc(v)+'%"></div><div class="spread" style="left:'+pc(a)+'%;width:'+pc(b-a)+'%"></div><div class="mark" style="left:'+pc(v)+'%"></div></div><div class="measure">'+fmt(v,key==="out_tok_s"?0:2)+'</div></div>'
+ }).join("")+'<div class="axis"><span></span><div class="ticks">'+[0,.25,.5,.75,1].map(f=>'<span>'+fmt(cap*f,cap<10?2:1)+'</span>').join("")+'</div><span></span></div>';
+ const top=ordered.filter(r=>r.val(key)===win);
+ el("note").textContent=(top.length>1?top.length+" 个配置并列。":"")+(isPD?"DP2 的两张卡都可独立解码。INT8 可减少传输量，也可能改变生成结果。":"两条路由共用一套网关遥测。PD 的路由信号只覆盖 Decode 端。")+" 默认按 TTFT 和 TPOT 计算。可选填停顿上限，例如 100 ms，查看首字后发生明显停顿的请求对达标吞吐与达标率的影响。";
+ el("table").innerHTML=ordered.map(r=>"<tr><td>"+r.name+"</td><td>"+r.ok+" / "+r.n+"</td>"+["out_tok_s","goodput","attain","ttft_p95_ms","tpot_p95_ms","ttft_p99_ms","max_gap_p95_ms"].map(k=>"<td>"+fmt(r.val(k),k==="out_tok_s"?0:2)+"</td>").join("")+(isPD?"":"<td>"+fmt(r.share,1)+"%</td>")+"<td>"+fmt(r.length,1)+"</td><td>"+r.short+"</td></tr>").join("")
+}
+for(const b of document.querySelectorAll("[data-phase]"))b.onclick=()=>init(b.dataset.phase);
+el("shape").onchange=setRate;
+options("dimension",[["operators","通信后端"],["strategies","路由策略"]],"operators");
+for(const id of ["rate","policy","dimension","pair","metric","first","next","pause"])el(id).oninput=render;
+el("reset").onclick=()=>{el("first").value=500;el("next").value=15;el("pause").value="";render()};
+init("joint");
+</script></body></html>
