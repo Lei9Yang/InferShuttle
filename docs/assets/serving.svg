@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="272" viewBox="0 0 1040 272" role="img" aria-labelledby="title description">
+  <title id="title">distributed-infer · 双机三卡部署</title>
+  <desc id="description">客户端通过 OpenAI 兼容接口请求 qwen3-0.6b。LiteLLM 在 14000 端口接收请求，使用两条独立的 SSH 隧道连接 GPU 主机。主机 A 上的 Dynamo 管理两份 vLLM 副本，主机 B 上的 Dynamo 管理一份。响应以 SSE 返回。</desc>
+  <defs>
+    <linearGradient id="canvas" x1="0" x2="1" y1="0" y2=".6">
+      <stop stop-color="#0b182a"/><stop offset="1" stop-color="#102638"/>
+    </linearGradient>
+    <linearGradient id="gateway" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#183752"/><stop offset="1" stop-color="#142b42"/>
+    </linearGradient>
+    <pattern id="grid" width="19" height="19" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r=".85" fill="#b6d9ff" opacity=".11"/>
+    </pattern>
+    <g id="gpu" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+      <path d="M-6-10v-4M0-10v-4M6-10v-4M-6 10v4M0 10v4M6 10v4M-10-6h-4M-10 0h-4M-10 6h-4M10-6h4M10 0h4M10 6h4"/>
+      <rect x="-10" y="-10" width="20" height="20" rx="4"/>
+      <rect x="-5" y="-5" width="10" height="10" rx="1.5" fill="currentColor" fill-opacity=".2"/>
+    </g>
+  </defs>
+  <rect width="1040" height="272" rx="18" fill="url(#canvas)"/>
+  <rect width="1040" height="272" rx="18" fill="url(#grid)"/>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif" fill="#f2f8ff" text-anchor="middle">
+    <!-- The application addresses only the gateway. -->
+    <g transform="translate(107 84)" fill="none" stroke="#87d1ff" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
+      <rect x="-25" y="-18" width="50" height="36" rx="6" fill="#15314b"/>
+      <path d="m-14-7 8 7-8 7M1 7h12"/>
+    </g>
+    <text x="107" y="142" font-size="25" font-weight="650">应用客户端</text>
+    <text x="107" y="178" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="20" fill="#b3d5f1">qwen3-0.6b</text>
+    <path d="M195 118h88l-7-6m7 6-7 6M283 154h-88l7 6m-7-6 7-6" fill="none" stroke="#9ebbd6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <g fill="#bdcfe1" font-size="16.5" font-weight="550"><text x="239" y="105">HTTP</text><text x="239" y="181">SSE</text></g>
+    <!-- One gateway, two independently forwarded backend groups. -->
+    <rect x="295" y="52" width="217" height="168" rx="16" fill="url(#gateway)" stroke="#527898" stroke-width="1.4"/>
+    <g transform="translate(403 86)" stroke-linecap="round" stroke-width="2.4" stroke-linejoin="round" fill="none">
+      <path d="m-21 7 21 11 21-11" stroke="#7cb9fc"/>
+      <path d="m-21 0 21 11 21-11" stroke="#64d4e9"/>
+      <path d="m-21-7 21-11 21 11L0 4Z" stroke="#64e6c7" fill="#64e6c7" fill-opacity=".15"/>
+    </g>
+    <text x="403" y="143" font-size="29" font-weight="700">LiteLLM</text>
+    <text x="403" y="174" font-size="19" fill="#c6e1f7">Load-Aware</text>
+    <text x="403" y="201" font-size="18" fill="#9dbbd6">127.0.0.1:14000</text>
+    <path d="M512 136h27V89q0-9 9-9h63l-7-6m7 6-7 6M539 136v62q0 9 9 9h63l-7-6m7 6-7 6" stroke="#9ebbd6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+    <circle cx="539" cy="136" r="4" fill="#91caff"/>
+    <g font-size="16.5" font-weight="550" fill="#bdcfe1"><text x="575" y="67">SSH</text><text x="575" y="194">SSH</text></g>
+    <!-- A and B do not exchange model state. -->
+    <rect x="622" y="16" width="402" height="128" rx="14" fill="#0d3234" stroke="#275b58"/>
+    <rect x="622" y="158" width="402" height="98" rx="14" fill="#112d4b" stroke="#34557d"/>
+    <g font-weight="600" font-size="18">
+      <text x="709" y="66" fill="#78e2c6">GPU 主机 A</text>
+      <text x="709" y="193" fill="#91c4fc">GPU 主机 B</text>
+    </g>
+    <g font-size="25" font-weight="650">
+      <text x="709" y="101">Dynamo</text><text x="709" y="228">Dynamo</text>
+    </g>
+    <g stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <path d="M775 80h15V61q0-8 8-8h12l-6-5m6 5-6 5M790 80v19q0 8 8 8h12l-6-5m6 5-6 5" stroke="#64c8b1"/>
+      <path d="M775 207h35l-6-5m6 5-6 5" stroke="#7db6ee"/>
+    </g>
+    <g fill="#174941" stroke="#357568">
+      <rect x="820" y="31" width="186" height="44" rx="9"/>
+      <rect x="820" y="85" width="186" height="44" rx="9"/>
+    </g>
+    <rect x="820" y="185" width="186" height="44" rx="9" fill="#1c4166" stroke="#406993"/>
+    <g color="#84edd1">
+      <use href="#gpu" x="845" y="53"/><use href="#gpu" x="845" y="107"/>
+    </g>
+    <use href="#gpu" x="845" y="207" color="#a2d2ff"/>
+    <g font-size="19.5" font-weight="600">
+      <text x="897" y="60">vLLM</text><text x="897" y="114">vLLM</text><text x="897" y="214">vLLM</text>
+    </g>
+    <g font-size="17" font-weight="550" fill="#94ecd3">
+      <text x="964" y="59">GPU 0</text><text x="964" y="113">GPU 1</text><text x="964" y="213" fill="#b1d8ff">GPU 0</text>
+    </g>
+  </g>
+</svg>
