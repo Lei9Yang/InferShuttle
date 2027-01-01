@@ -251,7 +251,9 @@ topologySpread:
 
 要求 Kubernetes 1.30+、至少两个可调度节点和至少两个副本。开启 HPA 后看 `autoscaling.minReplicas`。保留 `MatchLabelKeysInPodTopologySpread` 特性，按 `pod-template-hash` 分开计算新旧版本的分布，避免旧 Pod 掩盖新版本集中在单台机器的情况。
 
-Chart 在 `kubernetes.io/hostname` 上使用 [Kubernetes 拓扑分布约束](https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/)，最少两个域，最大偏差 1。条件不满足时新 Pod 可能保持 `Pending`。滚动更新还需要能再运行一个 Pod 的余量。上线前用下列命令查看同一版本的实际位置。
+Chart 按 `kubernetes.io/hostname` 设置 [Kubernetes 拓扑分布约束](https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/)，最少两个域，最大偏差 1。`nodeTaintsPolicy: Honor` 会从分布计算中排除网关无法容忍的 `NoSchedule` 污点节点。例如，一个带该污点的控制节点加两个工作节点，第三个网关可以落在任一工作节点，形成 2 + 1 分布。Kubernetes 1.30–1.32 请保留默认启用的 `NodeInclusionPolicyInPodTopologySpread`。
+
+如果只剩一个合格节点，第二个副本可能保持 `Pending`。滚动更新也需要能再运行一个 Pod 的余量。上线前用下列命令查看同一版本的实际位置。
 
 ```bash
 kubectl -n inference get pods -l app.kubernetes.io/instance=infershuttle \

@@ -61,10 +61,11 @@ gateway:
 # Redis quotas coordinate tenants. Pool slots remain local unless shared_pools
 # is also enabled. Queues and request routing remain process-local.
 replicaCount: 1
-# Strictly spread each rollout revision across hostnames. Requires Kubernetes
-# 1.30+ with MatchLabelKeysInPodTopologySpread enabled (the default), at least
-# two replicas or HPA minimum, and two schedulable nodes. Reserve room for a
-# surge Pod during upgrades. Without capacity, new Pods can stay Pending.
+# Spread each revision across hostnames on Kubernetes 1.30+. Keep the defaults
+# for MatchLabelKeysInPodTopologySpread and NodeInclusionPolicyInPodTopologySpread.
+# Nodes with untolerated NoSchedule taints do not count toward the skew.
+# Requires two schedulable nodes, at least two replicas (or HPA minimum) and
+# room for a surge Pod during upgrades. Without capacity, Pods can stay Pending.
 topologySpread:
   enabled: false
 # Optional preference for new ClusterIP connections on Kubernetes 1.35+.

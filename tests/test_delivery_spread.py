@@ -72,7 +72,7 @@ class HostnameSpread(unittest.TestCase):
 
     def test_strict_scope_is_per_release_and_revision_with_fixed_or_scaled_replicas(self):
         for version in ("1.30.0", "1.32.0", "1.36.0"):
-            for values in (FIXED, SCALED):
+            for values in (FIXED, {**FIXED, "replicaCount": 3}, SCALED):
                 with self.subTest(version=version, values=values):
                     docs, deployment, pod = self.render(version, values)
                     self.assertEqual(
@@ -83,6 +83,7 @@ class HostnameSpread(unittest.TestCase):
                                 "maxSkew": 1,
                                 "minDomains": 2,
                                 "whenUnsatisfiable": "DoNotSchedule",
+                                "nodeTaintsPolicy": "Honor",
                                 "labelSelector": SELECTOR,
                                 "matchLabelKeys": ["pod-template-hash"],
                             }
@@ -101,7 +102,7 @@ class HostnameSpread(unittest.TestCase):
                         self.assertEqual(hpa["minReplicas"], 3)
                         self.assertEqual(hpa["scaleTargetRef"]["name"], "edge")
                     else:
-                        self.assertEqual(deployment["replicas"], 2)
+                        self.assertEqual(deployment["replicas"], values["replicaCount"])
                         self.assertNotIn("HorizontalPodAutoscaler", docs)
 
     def test_strict_mode_needs_a_supported_scheduler_and_minimum_of_two(self):

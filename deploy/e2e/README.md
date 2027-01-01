@@ -8,7 +8,7 @@
 | --- | --- |
 | 单节点 K3s v1.37.4+k3s1，Debian 13 ARM64，Helm 4.3.3，Redis 7.4 | 在隔离虚拟机实际运行。扩展验收使用 Metrics Server、K3s 网络策略、Gateway API 和 Traefik 3.8.1 |
 | 两节点 K3s v1.37.4+k3s1，独立的 Debian 13 ARM64 虚拟机，同一台宿主机 | 两个网关分布到不同节点，`--spread` 基础检查 12/12 通过。另起命名空间，加 HTTPS、网络隔离和 HPA 的扩展检查 16/16 通过。使用同版本 Helm、Redis 和 Traefik。 |
-| GitHub Actions 的 kind v0.33.0，Kubernetes 与 kubectl v1.36.4，Linux amd64 | 已配置，待远端执行 |
+| GitHub Actions 的 kind v0.33.0，Kubernetes 与 kubectl v1.36.4，Linux amd64 | 一个带污点的控制节点和两个工作节点。查看[每次提交的验收结果](https://github.com/Lei9Yang/InferShuttle/actions/workflows/platform.yml)中的 `Cross-node rollout and shared pool drain`。 |
 
 Kubernetes、Helm、网关进程和 Redis 都实际运行。上游由[测试后端](../../benchmarks/drill/backend.py)模拟，不需要 GPU、模型、现有服务凭据或私有镜像仓库。负载下关闭工作节点的实测见[节点故障演练](node-loss.md)。推理性能见[独立的三卡实测](../../docs/platform/acceptance.md)。
 
@@ -122,6 +122,7 @@ python3 deploy/e2e/cluster.py --context "$context" --edge --hpa --network-policy
 | 现象 | 先检查 |
 | --- | --- |
 | `ErrImageNeverPull` | 节点镜像存储中的完整名称和标签是否与两个镜像参数一致 |
+| 扩到第三个网关时停在 `2/3` | 用 `kubectl describe pod` 查看 `FailedScheduling`。若提示拓扑偏差，核对[节点分布配置](../../docs/platform/delivery.md#把网关分到不同节点)中的 `nodeTaintsPolicy: Honor`，并检查两个工作节点的剩余资源。 |
 | 网关一直未就绪 | CoreDNS、Redis 和两个模拟池是否启动，网关能否解析 `cache`、`pool-a` 和 `pool-b` |
 | Helm 更新发生字段冲突 | 验收期间让 Helm 独占副本数配置，避免手动扩缩同一 Deployment |
 | `namespace identity changed` | 脚本已拒绝清理名称相同但 UID 改变的对象。先确认对象归属，不要按前缀批量删除 |
